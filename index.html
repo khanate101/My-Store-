@@ -1488,7 +1488,7 @@
         checkoutDraft.zoneId = state.deliveryZones[0].id;
       }
       const selectedZone = state.deliveryZones.find(z => z.id === checkoutDraft.zoneId);
-      const deliveryFee = checkoutDraft.deliveryType === 'delivery' && selectedZone ? Number(selectedZone.fee) : 0;
+      const deliveryFee = 0;
       const totals = getCartTotals();
       const grandTotal = totals.totalFinal + deliveryFee;
 
@@ -1590,12 +1590,13 @@
                 }).join('')}
               </div>
               <div class="space-y-1.5 text-sm pt-2">
-                <div class="flex justify-between text-gray-600"><span>المجموع قبل الخصم</span><span>${formatPrice(totals.subtotalBefore)}</span></div>
-                <div class="flex justify-between text-emerald-700 font-semibold"><span>الخصومات</span><span>-${formatPrice(totals.totalDiscount)}</span></div>
-                <div class="flex justify-between text-gray-600"><span>رسوم التوصيل</span><span>${deliveryFee > 0 ? formatPrice(deliveryFee) : 'مجاني (استلام)'}</span></div>
-                <div class="flex justify-between text-base font-extrabold text-brand-dark pt-2 border-t border-gray-200">
-                  <span>المبلغ النهائي</span><span>${formatPrice(grandTotal)}</span>
-                </div>
+                ${totals.totalDiscount > 0 ? `
+                  <div class="flex justify-between text-gray-600"><span>المجموع قبل الخصم</span><span>${formatPrice(totals.subtotalBefore)}</span></div>
+                  <div class="flex justify-between text-emerald-700 font-semibold"><span>إجمالي الخصم</span><span>-${formatPrice(totals.totalDiscount)}</span></div>
+                ` : ''}
+                <div class="flex justify-between text-base font-extrabold text-brand-dark pt-2 border-t border-gray-200"><span>الإجمالي المستحق</span><span>${formatPrice(grandTotal)}</span></div>
+                <div class="text-xs text-emerald-700 font-bold text-left">التوصيل مجاني</div>
+                ${getStoreMapUrl() ? `<a href="${getStoreMapUrl()}" target="_blank" rel="noopener" class="block mt-3 text-center text-sm font-bold text-emerald-800 underline">📍 عرض موقع البقالة على الخريطة</a>` : ''}
               </div>
             </div>
           </div>
@@ -1683,7 +1684,7 @@
         return;
       }
       const selectedZone = state.deliveryZones.find(z => z.id === checkoutDraft.zoneId);
-      const deliveryFee = checkoutDraft.deliveryType === 'delivery' && selectedZone ? Number(selectedZone.fee) : 0;
+      const deliveryFee = 0;
       const totals = getCartTotals();
       const grandTotal = totals.totalFinal + deliveryFee;
 
@@ -1709,10 +1710,12 @@
         msg += `${idx + 1}. ${prod.name} (${size.label}) × ${item.qty} = ${formatPrice(pr.final * item.qty)}\n`;
       });
       msg += `━━━━━━━━━━━━━━━━\n`;
-      msg += `المجموع قبل الخصم: ${formatPrice(totals.subtotalBefore)}\n`;
-      msg += `الخصومات: -${formatPrice(totals.totalDiscount)}\n`;
-      msg += `رسوم التوصيل: ${formatPrice(deliveryFee)}\n`;
-      msg += `💰 *الإجمالي النهائي:* ${formatPrice(grandTotal)}\n`;
+      if (totals.totalDiscount > 0) {
+        msg += `المجموع قبل الخصم: ${formatPrice(totals.subtotalBefore)}\n`;
+        msg += `إجمالي الخصم: -${formatPrice(totals.totalDiscount)}\n`;
+      }
+      msg += `🚚 التوصيل: مجاني\n`;
+      msg += `💰 *الإجمالي المستحق:* ${formatPrice(grandTotal)}\n`;
 
       const cleanPhone = String(state.settings.whatsapp).replace(/\D/g, '');
       const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
