@@ -1523,9 +1523,9 @@
               ${checkoutDraft.deliveryType === 'delivery' ? `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-brand-soft/50 p-4 rounded-2xl border border-emerald-200">
                 <div>
-                  <label class="block text-sm font-bold text-brand-dark mb-1">المنطقة (رسوم التوصيل) *</label>
+                  <label class="block text-sm font-bold text-brand-dark mb-1">منطقة التوصيل (اختياري)</label>
                   <select onchange="checkoutDraft.zoneId=this.value;renderCheckout()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-900/10 text-sm outline-none">
-                    ${state.deliveryZones.map(z => `<option value="${z.id}" ${z.id === checkoutDraft.zoneId ? 'selected' : ''}>${z.name} (${formatPrice(z.fee)})</option>`).join('')}
+                    ${state.deliveryZones.map(z => `<option value="${z.id}" ${z.id === checkoutDraft.zoneId ? 'selected' : ''}>${z.name} (توصيل مجاني)</option>`).join('')}
                   </select>
                 </div>
                 <div class="sm:col-span-2">
@@ -2583,7 +2583,7 @@
       });
     }
 
-    function saveAdminSettings(e) {
+    async function saveAdminSettings(e) {
       e.preventDefault();
       state.settings.storeName = document.getElementById('stName').value.trim() || state.settings.storeName;
       state.settings.whatsapp = document.getElementById('stWa').value.trim() || state.settings.whatsapp;
@@ -2591,7 +2591,8 @@
       state.settings.hours = document.getElementById('stHours').value.trim() || state.settings.hours;
       state.settings.address = document.getElementById('stAddress').value.trim() || state.settings.address;
       state.settings.tagline = document.getElementById('stTag').value.trim() || state.settings.tagline;
-      saveState();
+      const saved = await saveState();
+      if (!saved) { showToast('تعذر حفظ إعدادات البقالة.', 'error'); return; }
       syncBrandInfo();
       showToast('تم حفظ إعدادات البقالة بنجاح.', 'success');
     }
