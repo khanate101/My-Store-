@@ -797,12 +797,92 @@
       }
     }
 
-    function saveState() {
+    // تخزين بيانات المتجر في IndexedDB لتجاوز حد LocalStorage الصغير.
+    const STORE_DB_NAME = 'alkhair_fresh_store_db';
+    const STORE_DB_VERSION = 1;
+    let storeDbPromise = null;
+    let stateSaveQueue = Promise.resolve();
+
+    function openStoreDB() {
+      if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB غير مدعوم'));
+      if (storeDbPromise) return storeDbPromise;
+      storeDbPromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open(STORE_DB_NAME, STORE_DB_VERSION);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('store')) db.createObjectStore('store');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('تعذر فتح قاعدة التخزين'));
+        request.onblocked = () => reject(new Error('قاعدة التخزين مشغولة في تبويب آخر'));
+      });
+      return storeDbPromise;
+    }
+
+    function readStoredState(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('store', 'readonly');
+        const request = tx.objectStore('store').get('appState');
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error || new Error('تعذر قراءة البيانات'));
+      });
+    }
+
+    function writeStoredState(snapshot) {
+      return openStoreDB().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction('store', 'readwrite');
+        tx.objectStore('store').put(snapshot, 'appState');
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error('فشل حفظ البيانات'));
+        tx.onabort = () => reject(tx.error || new Error('تم إلغاء عملية الحفظ'));
+      }));
+    }
+
+    async function initializePersistentStorage() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        showToast('تعذر الحفظ في المتصفح (قد تكون المساحة ممتلئة).', 'error');
+        const db = await openStoreDB();
+        const saved = await readStoredState(db);
+        if (saved && saved.products && saved.categories) {
+          state = saved;
+        } else {
+          // ترحيل بيانات LocalStorage الحالية أولاً، ثم حذف النسخة الكبيرة بعد نجاح النقل فقط.
+          await writeStoredState(state);
+        }
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        return true;
+      } catch (error) {
+        console.warn('تعذر تهيئة IndexedDB، سيتم استخدام التخزين المتاح:', error);
+        return false;
       }
+    }
+
+    function saveState() {
+      // أخذ نسخة ثابتة تمنع تداخل عمليات الحفظ عند الضغط المتكرر.
+      let snapshot;
+      try { snapshot = JSON.parse(JSON.stringify(state)); }
+      catch (error) {
+        showToast('تعذر تجهيز بيانات المتجر للحفظ.', 'error');
+        return Promise.resolve(false);
+      }
+
+      stateSaveQueue = stateSaveQueue.then(async () => {
+        try {
+          await writeStoredState(snapshot);
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          return true;
+        } catch (indexedError) {
+          // احتياط للأجهزة التي تمنع IndexedDB؛ قد يفشل LocalStorage أيضاً عند امتلائه.
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+            return true;
+          } catch (legacyError) {
+            console.error('فشل الحفظ في IndexedDB وLocalStorage:', indexedError, legacyError);
+            showToast('تعذر حفظ البيانات. لم يتم تأكيد العملية؛ حرّر مساحة أو جرّب صورة أصغر.', 'error');
+            return false;
+          }
+        }
+      });
+      return stateSaveQueue;
     }
 
     function resetAllDemoData() {
@@ -2245,21 +2325,50 @@
       `;
     }
 
-    function handleProductImageUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        uploadedProductImageBase64 = ev.target.result;
-        const img = document.getElementById('apImgPreview');
-        if (img) img.src = uploadedProductImageBase64;
-        showToast('تم تحميل معاينة الصورة.', 'info');
-      };
-      reader.readAsDataURL(file);
+    async function compressProductImage(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('الملف المحدد ليس صورة');
+      if (file.size > 15 * 1024 * 1024) throw new Error('حجم الصورة أكبر من 15 ميجابايت');
+      const bitmap = await createImageBitmap(file);
+      const maxSide = 1200;
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close && bitmap.close();
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(result => result ? resolve(result) : reject(new Error('تعذر ضغط الصورة')), 'image/webp', 0.78);
+      });
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('تعذر قراءة الصورة المضغوطة'));
+        reader.readAsDataURL(blob);
+      });
     }
 
-    function saveAdminProduct(e) {
+    async function handleProductImageUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        uploadedProductImageBase64 = await compressProductImage(file);
+        const img = document.getElementById('apImgPreview');
+        if (img) img.src = uploadedProductImageBase64;
+        showToast('تم تجهيز الصورة وضغطها بنجاح.', 'success');
+      } catch (error) {
+        uploadedProductImageBase64 = '';
+        showToast(error.message || 'تعذر تجهيز الصورة.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    async function saveAdminProduct(e) {
       e.preventDefault();
+      const previousState = JSON.stringify(state);
       const name = document.getElementById('apName').value.trim();
       const categoryId = document.getElementById('apCat').value;
       const desc = document.getElementById('apDesc').value.trim() || 'منتج طازج عالي الجودة.';
@@ -2273,28 +2382,35 @@
       const imgUrl = document.getElementById('apImageUrl').value.trim();
       const finalImg = uploadedProductImageBase64 || imgUrl || createFallbackImage(name);
       const discount = discType !== 'none' && discVal > 0 ? { type: discType, value: discVal } : null;
+      const isEditing = Boolean(editingProductId);
 
-      if (editingProductId) {
+      if (isEditing) {
         const idx = state.products.findIndex(p => p.id === editingProductId);
         if (idx >= 0) {
+          const current = state.products[idx];
           state.products[idx] = {
-            ...state.products[idx],
+            ...current,
             name, categoryId, desc, isBestSeller, isNew, discount,
-            image: uploadedProductImageBase64 || imgUrl || state.products[idx].image,
-            sizes: [{ id: state.products[idx].sizes[0]?.id || 's1', label: sizeLabel, price, stock }, ...state.products[idx].sizes.slice(1)]
+            image: uploadedProductImageBase64 || imgUrl || current.image,
+            sizes: [{ id: current.sizes[0]?.id || 's1', label: sizeLabel, price, stock }, ...current.sizes.slice(1)]
           };
         }
-        editingProductId = null;
-        showToast('تم تحديث المنتج بنجاح.', 'success');
       } else {
         state.products.unshift({
           id: 'p' + Date.now(), name, categoryId, desc, image: finalImg, isBestSeller, isNew, discount,
           sizes: [{ id: 's1', label: sizeLabel, price, stock }]
         });
-        showToast('تمت إضافة المنتج الجديد بنجاح.', 'success');
       }
+
+      const saved = await saveState();
+      if (!saved) {
+        state = JSON.parse(previousState);
+        return;
+      }
+
+      editingProductId = null;
       uploadedProductImageBase64 = '';
-      saveState();
+      showToast(isEditing ? 'تم تحديث المنتج وحفظه بنجاح.' : 'تمت إضافة المنتج وحفظه بنجاح.', 'success');
       renderAdmin();
     }
 
@@ -2381,7 +2497,8 @@
       }
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initializePersistentStorage();
       ensureAuthDefaults();
       applyTheme();
       updateAuthUI();
