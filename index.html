@@ -1651,7 +1651,8 @@
       msg += `🚚 *طريقة الاستلام:* ${checkoutDraft.deliveryType === 'delivery' ? 'توصيل للمنزل' : 'استلام من البقالة'}\n`;
       if (checkoutDraft.deliveryType === 'delivery') {
         msg += `📍 *المنطقة:* ${selectedZone ? selectedZone.name : '-'}\n`;
-        msg += `🏠 *العنوان:* ${checkoutDraft.address || '-'}\n`;
+        msg += `🏠 *موقع التوصيل:* https://www.google.com/maps?q=${checkoutDraft.mapLat},${checkoutDraft.mapLng}\n`;
+        msg += `📌 *الإحداثيات:* ${checkoutDraft.mapLat}, ${checkoutDraft.mapLng}\n`;
       }
       msg += `💳 *طريقة الدفع:* ${checkoutDraft.payment === 'cash' ? 'نقداً عند الاستلام' : 'تحويل بنكي'}\n`;
       if (checkoutDraft.notes.trim()) msg += `📝 *ملاحظات:* ${checkoutDraft.notes.trim()}\n`;
