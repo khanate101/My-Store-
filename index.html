@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>بقالة الخير الطازجة | متجرك اليومي</title>
+  <meta name="claude:search" content="متجر بقالة إلكتروني عربي تجريبي. يتصفح الزائر المنتجات والعروض والأقسام، ويضيف إلى السلة ويكمل الطلب عبر واتساب، ويقرأ آراء العملاء، ولديه لوحة إدارة. تصميم أخضر وكريمي يشبه تطبيقات التسوق وتوصيل البقالة." />
+  <!-- خطوط عربية أنيقة من Google Fonts مع بدائل نظام آمنة -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- تحميل Tailwind CSS للتصميم العصري المتجاوب -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              dark: '#14532d',
+              main: '#166534',
+              light: '#22c55e',
+              soft: '#dcfce7',
+              cream: '#fdfbf7',
+              creamDark: '#f7f4ec',
+            }
+          },
+          fontFamily: {
+            cairo: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* تنسيقات أساسية وسلسة للتجربة العربية */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: #fdfbf7;
+      color: #1f2937;
+      overflow-x: hidden;
+    }
+    /* إخفاء شريط التمرير مع بقاء التمرير فعالاً للقوائم الأفقية */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* حركات انتقالية ناعمة */
+    .fade-in {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .slide-up {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* تحسين شكل شريط التمرير العام */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f7f4ec; }
+    ::-webkit-scrollbar-thumb { background: #16653466; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #166534; }
+
+    /* تنسيقات الوضع الليلي */
+    html.dark body { background-color: #0f172a; color: #f1f5f9; }
+    html.dark header,
+    html.dark nav.fixed,
+    html.dark aside#cartDrawer,
+    html.dark #settingsDropdown,
+    html.dark .bg-white { background-color: #1e293b !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark .bg-brand-cream { background-color: #0f172a !important; }
+    html.dark .bg-brand-creamDark { background-color: #0f172a !important; border-color: #334155 !important; }
+    html.dark .text-gray-900,
+    html.dark .text-gray-800,
+    html.dark .text-gray-700 { color: #e2e8f0 !important; }
+    html.dark .text-gray-600,
+    html.dark .text-gray-500 { color: #94a3b8 !important; }
+    html.dark .text-brand-dark { color: #4ade80 !important; }
+    html.dark .border-gray-100,
+    html.dark .border-gray-200 { border-color: #334155 !important; }
+    html.dark input, html.dark select, html.dark textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+    header{padding-top:env(safe-area-inset-top,0px)}nav.fixed.bottom-0{padding-bottom:env(safe-area-inset-bottom,0px)}
+    html.dark .leaflet-container { background: #0f172a; }
+  </style>
+</head>
+<body class="bg-brand-cream text-gray-800 min-h-screen flex flex-col transition-colors duration-200">
+  <!-- الشريط العلوي (Header) -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-emerald-900/10 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+        <!-- شعار واسم المتجر -->
+        <button onclick="navigate('home')" class="flex items-center gap-2 sm:gap-2.5 text-right shrink-0 group">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-dark to-brand-light text-white flex items-center justify-center text-xl shadow-sm group-hover:scale-105 transition">
+            🥬
+          </div>
+          <div>
+            <h1 id="headerStoreName" class="text-sm sm:text-lg font-extrabold text-brand-dark leading-tight">بقالة الخير الطازجة</h1>
+            <p class="text-[10px] sm:text-xs text-gray-500 font-semibold leading-tight">متجرك اليومي الطازج</p>
+          </div>
+        </button>
+
+        <!-- شريط البحث لسطح المكتب -->
+        <div class="hidden md:block flex-1 max-w-md relative">
+          <input
+            type="text"
+            id="desktopSearch"
+            oninput="handleSearch(this.value)"
+            placeholder="ابحث عن منتج، قسم، أو علامة..."
+            class="w-full pr-10 pl-4 py-2.5 rounded-2xl bg-brand-creamDark border border-emerald-900/10 focus:outline-none focus:ring-2 focus:ring-brand-light text-sm transition"
+          />
+          <svg class="w-5 h-5 text-emerald-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
+
+        <!-- روابط التنقل وأزرار الإجراءات -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold text-gray-700 ml-2">
+            <button onclick="navigate('home')" data-nav="home" class="nav-link px-3 py-2 rounded-xl hover:bg-brand-soft hover:text-brand-dark transition">الرئيسية</button>
+            <button onclick="navigate('about')" data-nav="about" class="nav-link px-3 py-2 rounded-xl hover:bg-brand-soft hover:text-brand-dark transition">من نحن</button>
+            <button onclick="navigate('reviews')" data-nav="reviews" class="nav-link px-3 py-2 rounded-xl hover:bg-brand-soft hover:text-brand-dark transition">آراء العملاء</button>
+          </nav>
+
+          <!-- زر لوحة التحكم الإدارية (مخفي افتراضياً ولا يظهر إلا للمدير) -->
+          <button id="headerAdminBtn" onclick="navigate('admin')" class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-bold border border-amber-300 transition" title="لوحة الإدارة">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <span class="hidden sm:inline">الإدارة</span>
+          </button>
+
+          <!-- زر الإعدادات (الوضع الليلي/النهاري + تسجيل الدخول) -->
+          <div class="relative">
+            <button onclick="toggleSettingsMenu(event)" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-brand-creamDark hover:bg-emerald-100 text-brand-dark text-xs sm:text-sm font-bold border border-emerald-900/10 transition" title="الإعدادات">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              <span class="hidden sm:inline">الإعدادات</span>
+            </button>
+
+            <!-- قائمة الإعدادات المنسدلة -->
+            <div id="settingsDropdown" class="hidden absolute left-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-emerald-900/10 p-2 z-50 space-y-1">
+              <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-brand-soft/60 text-sm font-bold text-gray-800 transition">
+                <span class="flex items-center gap-2"><span id="themeIcon">🌙</span><span id="themeLabel">الوضع الليلي</span></span>
+                <span id="themeStateBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">نهاري</span>
+              </button>
+              <div class="border-t border-gray-100 my-1"></div>
+              <div id="settingsAuthArea">
+                <!-- يُحقن ديناميكياً عبر JavaScript -->
+              </div>
+            </div>
+          </div>
+
+          <!-- زر سلة المشتريات -->
+          <button onclick="openCartDrawer()" class="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-dark hover:bg-brand-main text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span class="hidden sm:inline">السلة</span>
+            <span id="cartCountBadge" class="absolute -top-1.5 -left-1.5 min-w-[20px] h-5 px-1 rounded-full bg-brand-light text-white text-[11px] font-extrabold flex items-center justify-center shadow">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- شريط البحث للهاتف -->
+      <div class="mt-2.5 md:hidden relative">
+        <input
+          type="text"
+          id="mobileSearch"
+          oninput="handleSearch(this.value)"
+          placeholder="ابحث عن منتج أو قسم..."
+          class="w-full pr-10 pl-4 py-2 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:outline-none focus:ring-2 focus:ring-brand-light text-sm"
+        />
+        <svg class="w-4 h-4 text-emerald-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </div>
+    </div>
+  </header>
+
+  <!-- المحتوى الرئيسي المتغير (SPA Container) -->
+  <main id="appMain" class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-10">
+    <!-- يتم حقن محتوى كل صفحة هنا عبر JavaScript -->
+  </main>
+
+  <!-- التذييل المنظم (Footer) -->
+  <footer class="bg-brand-dark text-emerald-50 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div>
+        <h3 id="footerStoreName" class="text-xl font-extrabold text-white mb-2">بقالة الخير الطازجة</h3>
+        <p id="footerStoreDesc" class="text-sm text-emerald-100/80 leading-relaxed">
+          نوفر لك أجود المنتجات الغذائية الطازجة واليومية بأسعار منافسة وتوصيل سريع إلى باب منزلك.
+        </p>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3">روابط سريعة</h4>
+        <ul class="space-y-2 text-sm text-emerald-100/85">
+          <li><button onclick="navigate('home')" class="hover:text-brand-light transition">الصفحة الرئيسية</button></li>
+          <li><button onclick="navigate('about')" class="hover:text-brand-light transition">من نحن</button></li>
+          <li><button onclick="navigate('reviews')" class="hover:text-brand-light transition">آراء العملاء</button></li>
+          <li><button onclick="navigate('login')" class="hover:text-brand-light transition">تسجيل الدخول</button></li>
+          <li><button onclick="navigate('admin-login')" class="hover:text-brand-light transition">دخول الإدارة</button></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3">معلومات الفرع</h4>
+        <ul class="space-y-2 text-sm text-emerald-100/85">
+          <li id="footerAddress">الرياض - حي الياسمين - شارع أنس بن مالك</li>
+          <li id="footerHours">يومياً: 7:00 صباحاً - 12:00 منتصف الليل</li>
+          <li id="footerPhone" dir="ltr" class="text-right">+966 50 000 0000</li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3">تنويه تقني</h4>
+        <p class="text-xs text-emerald-100/75 leading-relaxed">
+          هذا نموذج تجريبي Front-End يعمل بالكامل داخل المتصفح عبر LocalStorage. رقم واتساب والبيانات مخصصة للعرض ويمكن تعديلها من لوحة التحكم.
+        </p>
+      </div>
+    </div>
+    <div class="border-t border-white/10 py-4 text-center text-xs text-emerald-200/80">
+      © <span id="currentYear"></span> <span id="footerCopyName">بقالة الخير الطازجة</span> — جميع الحقوق محفوظة.
+    </div>
+  </footer>
+
+  <!-- شريط التنقل السفلي للهواتف (سهل الاستخدام بيد واحدة) -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-emerald-900/10 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] flex items-center justify-around py-2 px-1">
+    <button onclick="navigate('home')" data-mnav="home" class="mnav-link flex flex-col items-center gap-0.5 text-xs font-semibold text-gray-600 px-3 py-1 rounded-xl">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <span>الرئيسية</span>
+    </button>
+    <button onclick="openCartDrawer()" class="flex flex-col items-center gap-0.5 text-xs font-semibold text-gray-600 px-3 py-1 rounded-xl relative">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+      <span>السلة</span>
+      <span id="mobileCartBadge" class="absolute top-0 left-2 min-w-[16px] h-4 px-1 rounded-full bg-brand-light text-white text-[10px] font-bold flex items-center justify-center">0</span>
+    </button>
+    <button onclick="navigate('reviews')" data-mnav="reviews" class="mnav-link flex flex-col items-center gap-0.5 text-xs font-semibold text-gray-600 px-3 py-1 rounded-xl">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      <span>التقييمات</span>
+    </button>
+    <button onclick="navigate('about')" data-mnav="about" class="mnav-link flex flex-col items-center gap-0.5 text-xs font-semibold text-gray-600 px-3 py-1 rounded-xl">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+      <span>من نحن</span>
+    </button>
+    <!-- زر الإدارة في الهاتف: مخفي ولا يظهر إلا للمدير -->
+    <button id="mobileAdminBtn" onclick="navigate('admin')" data-mnav="admin" class="mnav-link hidden flex-col items-center gap-0.5 text-xs font-semibold text-amber-700 px-3 py-1 rounded-xl">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+      <span>الإدارة</span>
+    </button>
+  </nav>
+
+  <!-- درج سلة المشتريات الجانبي التفاعلي -->
+  <div id="cartDrawerBackdrop" onclick="closeCartDrawer()" class="fixed inset-0 bg-black/45 z-50 hidden opacity-0 transition-opacity duration-200"></div>
+  <aside id="cartDrawer" class="fixed top-0 left-0 h-full w-full max-w-md bg-white z-50 shadow-2xl transform -translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 border-b border-gray-100 flex items-center justify-between bg-brand-cream">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand-dark flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-brand-dark">سلة المشتريات</h3>
+          <p id="drawerItemCountText" class="text-xs text-gray-500">0 منتجات</p>
+        </div>
+      </div>
+      <button onclick="closeCartDrawer()" class="p-2 rounded-xl hover:bg-gray-200 text-gray-600 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div id="cartDrawerItems" class="flex-1 overflow-y-auto p-4 space-y-3 bg-brand-cream/40">
+      <!-- محتوى السلة -->
+    </div>
+
+    <div class="p-4 border-t border-gray-100 bg-white space-y-2.5">
+      <div class="flex justify-between text-sm text-gray-600">
+        <span>المجموع قبل الخصم</span>
+        <span id="cartSubtotalBefore">0.00 ر.س</span>
+      </div>
+      <div class="flex justify-between text-sm text-emerald-700 font-semibold">
+        <span>إجمالي الخصومات</span>
+        <span id="cartTotalDiscount">-0.00 ر.س</span>
+      </div>
+      <div class="flex justify-between text-base font-extrabold text-brand-dark pt-2 border-t border-dashed border-gray-200">
+        <span>الإجمالي الحالي</span>
+        <span id="cartFinalSubtotal">0.00 ر.س</span>
+      </div>
+      <p class="text-[11px] text-gray-500">تُحسب رسوم التوصيل حسب المنطقة في صفحة إتمام الطلب.</p>
+      <button onclick="proceedToCheckout()" class="w-full py-3 rounded-2xl bg-brand-dark hover:bg-brand-main text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+        <span>إتمام الطلب عبر واتساب</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- نافذة التأكيد المخصصة (بديل أنيق لـ confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl slide-up text-center">
+      <div class="w-12 h-12 rounded-2xl bg-red-50 text-red-600 mx-auto mb-3 flex items-center justify-center">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path></svg>
+      </div>
+      <h4 id="confirmTitle" class="font-extrabold text-lg text-gray-900 mb-1">تأكيد الإجراء</h4>
+      <p id="confirmMessage" class="text-sm text-gray-600 mb-5">هل أنت متأكد من رغبتك في المتابعة؟</p>
+      <div class="flex gap-2">
+        <button id="confirmYesBtn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition">نعم، تأكيد</button>
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- حاوية إشعارات Toast -->
+  <div id="toastContainer" class="fixed bottom-20 lg:bottom-6 right-4 z-[80] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- زر العودة للأعلى -->
+  <button id="scrollTopBtn" onclick="window.scrollTo({top:0, behavior:'smooth'})" class="fixed bottom-20 lg:bottom-6 left-4 z-30 w-11 h-11 rounded-2xl bg-brand-dark text-white shadow-lg flex items-center justify-center opacity-0 pointer-events-none transition-all duration-300 hover:bg-brand-main">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </button>
+
+  <script>
+    /*****************************************************************
+     * 1. الثوابت والبيانات الافتراضية (Seed Data)
+     *****************************************************************/
+    const STORAGE_KEY = 'alkhair_fresh_grocery_v1';
+    const ADMIN_SESSION_KEY = 'alkhair_admin_session_v1';
+    const DEFAULT_ADMIN_USER = 'admin';
+    const DEFAULT_ADMIN_PASS = 'Admin@12345';
+
+    // دالة توليد صورة SVG أنيقة تلقائية عند فشل تحميل الصورة الخارجية
+    function createFallbackImage(label, bg = '#dcfce7', fg = '#14532d') {
+      const safeLabel = String(label || 'منتج طازج').slice(0, 18);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400" viewBox="0 0 500 400">
+        <rect width="500" height="400" fill="${bg}"/>
+        <circle cx="250" cy="175" r="78" fill="#ffffff" opacity="0.75"/>
+        <path d="M220 185c0-25 18-45 30-45s30 20 30 45c0 18-13 30-30 30s-30-12-30-30z" fill="${fg}" opacity="0.25"/>
+        <text x="250" y="187" font-size="38" text-anchor="middle" fill="${fg}" font-family="Cairo, Arial, sans-serif">🛒</text>
+        <text x="250" y="305" font-size="24" font-weight="bold" text-anchor="middle" fill="${fg}" font-family="Cairo, Arial, sans-serif">${safeLabel}</text>
+        <text x="250" y="340" font-size="16" text-anchor="middle" fill="${fg}" opacity="0.7" font-family="Cairo, Arial, sans-serif">بقالة الخير الطازجة</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    function getDefaultData() {
+      return {
+        settings: {
+          storeName: 'بقالة الخير الطازجة',
+          tagline: 'منتجات طازجة ومختارة بعناية تصلك لباب منزلك في وقت قياسي.',
+          whatsapp: '966500000000',
+          phone: '+966 50 000 0000',
+          address: 'الرياض - حي الياسمين - شارع أنس بن مالك',
+          hours: 'يومياً من 7:00 صباحاً حتى 12:00 منتصف الليل',
+          mapLink: 'https://maps.google.com/?q=24.8105,46.6333',
+          aboutText: 'انطلقت بقالة الخير الطازجة بهدف بسيط وواضح: تقديم تجربة تسوق بقالة يومية مريحة، نظيفة، وموثوقة لكل أسرة. نختار الخضروات والفواكه طازجة يومياً، ونوفر كافة المواد الغذائية ومنتجات الألبان والمشروبات والمنظفات بأسعار واضحة وعروض متجددة.',
+          storyText: 'بدأنا كمتجر حيّ صغير يخدم أهالي الحي بكل حب وأمانة، ومع تزايد ثقة عملائنا قمنا بتطوير هذا المتجر الإلكتروني لتسهيل طلب الاحتياجات اليومية وإرسالها مباشرة عبر واتساب بخطوات سريعة وبسيطة.'
+        },
+        categories: [
+          { id: 'dairy', name: 'الألبان والأجبان', icon: '🥛' },
+          { id: 'drinks', name: 'المشروبات', icon: '🧃' },
+          { id: 'snacks', name: 'المقرمشات', icon: '🥨' },
+          { id: 'sweets', name: 'الحلويات', icon: '🍫' },
+          { id: 'grocery', name: 'المواد الغذائية', icon: '🌾' },
+          { id: 'cleaning', name: 'المنظفات', icon: '🧴' },
+          { id: 'produce', name: 'الخضروات والفواكه', icon: '🥦' }
+        ],
+        deliveryZones: [
+          { id: 'z1', name: 'حي الياسمين والنرجس', fee: 10 },
+          { id: 'z2', name: 'حي الملقا وحطين', fee: 12 },
+          { id: 'z3', name: 'حي الصحافة والربيع', fee: 15 },
+          { id: 'z4', name: 'شمال الرياض (مناطق أخرى)', fee: 18 },
+          { id: 'z5', name: 'وسط وشرق الرياض', fee: 22 }
+        ],
+        reviews: [
+          { id: 'r1', name: 'أم عبد الله', rating: 5, text: 'ما شاء الله الخضار والفواكه جداً طازجة والتوصيل سريع ومرتب. الله يبارك لكم.', date: '2026-12-10' },
+          { id: 'r2', name: 'خالد العتيبي', rating: 5, text: 'أفضل بقالة جربتها في الحي، الأسعار ممتازة وفكرة الطلب عبر واتساب مريحة جداً.', date: '2026-12-14' },
+          { id: 'r3', name: 'نورة القحطاني', rating: 4, text: 'التعامل راقي والمنتجات متوفرة دائماً. أتمنى إضافة المزيد من المنتجات العضوية.', date: '2026-12-17' },
+          { id: 'r4', name: 'فيصل الشمري', rating: 5, text: 'عروض الألبان والمنظفات ممتازة، التوصيل وصلني خلال أقل من 40 دقيقة.', date: '2026-12-18' }
+        ],
+        products: [
+          {
+            id: 'p1', categoryId: 'dairy', name: 'حليب طازج كامل الدسم',
+            desc: 'حليب بقري طازج غني بالكالسيوم والفيتامينات، مبستر ومحفوظ بأعلى معايير الجودة.',
+            image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 15 },
+            sizes: [
+              { id: 's1', label: '1 لتر', price: 7, stock: 25 },
+              { id: 's2', label: '2 لتر', price: 13, stock: 18 }
+            ]
+          },
+          {
+            id: 'p2', categoryId: 'dairy', name: 'زبادي طبيعي طازج',
+            desc: 'زبادي كريمي طبيعي 100% مثالي للفطور وتحضير الوصفات الصحية.',
+            image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '170 جم', price: 2.5, stock: 40 },
+              { id: 's2', label: '500 جم', price: 6, stock: 20 },
+              { id: 's3', label: '1 كجم', price: 11, stock: 14 }
+            ]
+          },
+          {
+            id: 'p3', categoryId: 'dairy', name: 'لبنة تركية كريمية',
+            desc: 'لبنة ناعمة بقوام كريمي وطعم متوازن مناسبة للمعجنات والفطور.',
+            image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: { type: 'fixed', value: 3 },
+            sizes: [
+              { id: 's1', label: '400 جم', price: 14, stock: 16 },
+              { id: 's2', label: '750 جم', price: 24, stock: 10 }
+            ]
+          },
+          {
+            id: 'p4', categoryId: 'dairy', name: 'جبنة بيضاء فيتا',
+            desc: 'جبنة فيتا غنية بالطعم مثالية للسلطات والسندويشات.',
+            image: 'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '250 جم', price: 9, stock: 22 },
+              { id: 's2', label: '500 جم', price: 17, stock: 15 }
+            ]
+          },
+          {
+            id: 'p5', categoryId: 'drinks', name: 'عصير برتقال طبيعي 100%',
+            desc: 'عصير برتقال طازج معصور بعناية بدون سكر مضاف.',
+            image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 20 },
+            sizes: [
+              { id: 's1', label: '330 مل', price: 5, stock: 30 },
+              { id: 's2', label: '1.5 لتر', price: 15, stock: 18 }
+            ]
+          },
+          {
+            id: 'p6', categoryId: 'drinks', name: 'مياه معدنية طبيعية',
+            desc: 'مياه شرب نقية متوازنة المعادن، مثالية للاستخدام اليومي.',
+            image: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: 'كرتون 24×330 مل', price: 14, stock: 35 },
+              { id: 's2', label: 'كرتون 12×600 مل', price: 12, stock: 28 }
+            ]
+          },
+          {
+            id: 'p7', categoryId: 'drinks', name: 'شاي أسود فاخر',
+            desc: 'أوراق شاي سيلاني مختارة بعناية لمذاق أصيل ورائحة عطرة.',
+            image: 'https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: { type: 'fixed', value: 4 },
+            sizes: [
+              { id: 's1', label: '100 كيس', price: 19, stock: 20 },
+              { id: 's2', label: 'فرط 400 جم', price: 24, stock: 12 }
+            ]
+          },
+          {
+            id: 'p8', categoryId: 'drinks', name: 'قهوة عربية محمصة',
+            desc: 'قهوة عربية شقراء بالهيل الفاخر جاهزة للتحضير.',
+            image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: null,
+            sizes: [
+              { id: 's1', label: '250 جم', price: 22, stock: 14 },
+              { id: 's2', label: '500 جم', price: 42, stock: 9 }
+            ]
+          },
+          {
+            id: 'p9', categoryId: 'snacks', name: 'بطاطس شيبس بالملح البحري',
+            desc: 'رقائق بطاطس مقرمشة مطهوة بزيت دوار الشمس مع رشة ملح بحري.',
+            image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 10 },
+            sizes: [
+              { id: 's1', label: 'حجم عادي 90 جم', price: 5, stock: 30 },
+              { id: 's2', label: 'عائلي 180 جم', price: 9, stock: 20 }
+            ]
+          },
+          {
+            id: 'p10', categoryId: 'snacks', name: 'مكسرات مشكلة محمصة',
+            desc: 'تشكيلة فاخرة من اللوز والكاجو والفستق المحمص بعناية.',
+            image: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: { type: 'fixed', value: 5 },
+            sizes: [
+              { id: 's1', label: '200 جم', price: 22, stock: 18 },
+              { id: 's2', label: '500 جم', price: 49, stock: 12 }
+            ]
+          },
+          {
+            id: 'p11', categoryId: 'snacks', name: 'فشار بالجبنة الشيدر',
+            desc: 'فشار خفيف ومقرمش بنكهة الجبنة الشيدر الغنية.',
+            image: 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '100 جم', price: 6, stock: 26 }
+            ]
+          },
+          {
+            id: 'p12', categoryId: 'sweets', name: 'شوكولاتة داكنة بالبندق',
+            desc: 'لوح شوكولاتة داكنة فاخرة 70% كاكاو محشوة بالبندق المحمص.',
+            image: 'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 15 },
+            sizes: [
+              { id: 's1', label: '100 جم', price: 11, stock: 25 },
+              { id: 's2', label: '200 جم', price: 20, stock: 14 }
+            ]
+          },
+          {
+            id: 'p13', categoryId: 'sweets', name: 'بسكويت الشوفان والعسل',
+            desc: 'بسكويت مقرمش وصحي محضر من الشوفان الكامل والعسل الطبيعي.',
+            image: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: null,
+            sizes: [
+              { id: 's1', label: 'عبوة 250 جم', price: 10, stock: 22 }
+            ]
+          },
+          {
+            id: 'p14', categoryId: 'sweets', name: 'عسل سدر طبيعي فاخر',
+            desc: 'عسل سدر نقي 100% بطعم غني وقوام طبيعي ممتاز.',
+            image: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: { type: 'fixed', value: 10 },
+            sizes: [
+              { id: 's1', label: '250 جم', price: 45, stock: 10 },
+              { id: 's2', label: '500 جم', price: 85, stock: 7 }
+            ]
+          },
+          {
+            id: 'p15', categoryId: 'grocery', name: 'أرز بسمتي هندي طويل الحبة',
+            desc: 'أرز بسمتي فاخر ذو رائحة عطرية وحبة طويلة لا تتكسر عند الطبخ.',
+            image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'fixed', value: 8 },
+            sizes: [
+              { id: 's1', label: '5 كجم', price: 44, stock: 20 },
+              { id: 's2', label: '10 كجم', price: 82, stock: 12 }
+            ]
+          },
+          {
+            id: 'p16', categoryId: 'grocery', name: 'زيت زيتون بكر ممتاز',
+            desc: 'عصرة أولى على البارد، نقي وذو نكهة متوسطية أصيلة.',
+            image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 12 },
+            sizes: [
+              { id: 's1', label: '500 مل', price: 26, stock: 18 },
+              { id: 's2', label: '1 لتر', price: 48, stock: 14 }
+            ]
+          },
+          {
+            id: 'p17', categoryId: 'grocery', name: 'مكرونة إيطالية قمح صلب',
+            desc: 'مكرونة بيني مصنوعة من أجود أنواع سميد القمح الصلب.',
+            image: 'https://images.unsplash.com/photo-1551462147-ff29053bfc14?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '500 جم', price: 6.5, stock: 35 }
+            ]
+          },
+          {
+            id: 'p18', categoryId: 'grocery', name: 'دقيق أبيض فاخر',
+            desc: 'دقيق نقي مثالي للمخبوزات والمعجنات والحلويات المنزلية.',
+            image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '1 كجم', price: 4, stock: 40 },
+              { id: 's2', label: '2 كجم', price: 7.5, stock: 25 }
+            ]
+          },
+          {
+            id: 'p19', categoryId: 'cleaning', name: 'سائل غسيل الصحون بالليمون',
+            desc: 'تركيبة مركزة تزيل الدهون الصعبة وتترك الصحون لامعة برائحة الليمون.',
+            image: 'https://images.unsplash.com/photo-1585421514738-01798e348b17?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 18 },
+            sizes: [
+              { id: 's1', label: '500 مل', price: 9, stock: 24 },
+              { id: 's2', label: '1 لتر', price: 16, stock: 16 }
+            ]
+          },
+          {
+            id: 'p20', categoryId: 'cleaning', name: 'مناديل ورقية ناعمة',
+            desc: 'مناديل عالية الامتصاص وناعمة على البشرة للاستخدام اليومي.',
+            image: 'https://images.unsplash.com/photo-1584556812952-905ffd0c611a?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: { type: 'fixed', value: 4 },
+            sizes: [
+              { id: 's1', label: 'شدة 10 علب', price: 29, stock: 15 }
+            ]
+          },
+          {
+            id: 'p21', categoryId: 'cleaning', name: 'مطهر أرضيات برائحة الصنوبر',
+            desc: 'يقضي على الجراثيم ويمنح منزلك نظافة وانتعاشاً يدوم طويلاً.',
+            image: 'https://images.unsplash.com/photo-1563453392212-326f5e854473?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '1 لتر', price: 12, stock: 20 },
+              { id: 's2', label: '3 لتر', price: 30, stock: 10 }
+            ]
+          },
+          {
+            id: 'p22', categoryId: 'produce', name: 'تفاح أحمر طازج',
+            desc: 'تفاح أحمر مقرمش وحلو منتقى يومياً من أفضل المزارع.',
+            image: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: { type: 'percent', value: 15 },
+            sizes: [
+              { id: 's1', label: '1 كجم', price: 9, stock: 30 },
+              { id: 's2', label: '2 كجم', price: 17, stock: 18 }
+            ]
+          },
+          {
+            id: 'p23', categoryId: 'produce', name: 'طماطم بلدية طازجة',
+            desc: 'طماطم حمراء ناضجة وغنية بالعصارة مثالية للسلطات والطبخ.',
+            image: 'https://images.unsplash.com/photo-1546470427-e26264be0b0d?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: true, isNew: false, discount: null,
+            sizes: [
+              { id: 's1', label: '1 كجم', price: 6, stock: 35 },
+              { id: 's2', label: 'صندوق 3 كجم', price: 16, stock: 14 }
+            ]
+          },
+          {
+            id: 'p24', categoryId: 'produce', name: 'موز طازج ممتاز',
+            desc: 'موز أصفر طازج غني بالطاقة والبوتاسيوم.',
+            image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=600&q=80',
+            isBestSeller: false, isNew: true, discount: null,
+            sizes: [
+              { id: 's1', label: '1 كجم', price: 7, stock: 28 },
+              { id: 's2', label: '2 كجم', price: 13, stock: 16 }
+            ]
+          }
+        ],
+        cart: []
+      };
+    }
+
+    /*****************************************************************
+     * 2. إدارة الحالة (State) و LocalStorage وجلسة الإدارة
+     *****************************************************************/
+    let state = loadState();
+    let currentView = 'home';
+    let currentCategory = 'all';
+    let searchQuery = '';
+    let selectedProductId = null;
+    let selectedSizeIndex = 0;
+    let adminTab = 'stats';
+    let editingProductId = null;
+    let confirmCallback = null;
+    let uploadedProductImageBase64 = '';
+    let leafletMap = null;
+    let leafletMarker = null;
+    let registerCoords = { lat: 24.7136, lng: 46.6753, label: '' };
+
+    function ensureAuthDefaults() {
+      if (!state.theme) state.theme = 'light';
+      if (!state.adminCredentials || state.adminCredentials.username !== DEFAULT_ADMIN_USER || state.adminCredentials.password !== DEFAULT_ADMIN_PASS) {
+        state.adminCredentials = { username: DEFAULT_ADMIN_USER, password: DEFAULT_ADMIN_PASS };
+      }
+      if (!Array.isArray(state.customers)) {
+        state.customers = [];
+      }
+      if (state.currentUser === undefined) state.currentUser = null;
+    }
+
+    function isAdminAuthenticated() {
+      const remembered = localStorage.getItem(ADMIN_SESSION_KEY);
+      const sessionOnly = sessionStorage.getItem(ADMIN_SESSION_KEY);
+      if (remembered === 'true' || sessionOnly === 'true') {
+        return true;
+      }
+      return Boolean(state.currentUser && state.currentUser.role === 'admin');
+    }
+
+    function setAdminSession(remember = false) {
+      if (remember) {
+        localStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      } else {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        localStorage.removeItem(ADMIN_SESSION_KEY);
+      }
+      state.currentUser = { role: 'admin', username: DEFAULT_ADMIN_USER, name: 'المدير' };
+      saveState();
+      updateAuthUI();
+    }
+
+    function clearAdminSession() {
+      localStorage.removeItem(ADMIN_SESSION_KEY);
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      if (state.currentUser && state.currentUser.role === 'admin') {
+        state.currentUser = null;
+        saveState();
+      }
+      updateAuthUI();
+    }
+
+    function applyTheme() {
+      ensureAuthDefaults();
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = document.getElementById('themeIcon');
+      const label = document.getElementById('themeLabel');
+      const badge = document.getElementById('themeStateBadge');
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (label) label.textContent = isDark ? 'الوضع النهاري' : 'الوضع الليلي';
+      if (badge) badge.textContent = isDark ? 'ليلي' : 'نهاري';
+    }
+
+    function toggleTheme() {
+      ensureAuthDefaults();
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+      showToast(state.theme === 'dark' ? 'تم تفعيل الوضع الليلي' : 'تم تفعيل الوضع النهاري', 'info');
+    }
+
+    function toggleSettingsMenu(e) {
+      e.stopPropagation();
+      const dd = document.getElementById('settingsDropdown');
+      dd.classList.toggle('hidden');
+      updateAuthUI();
+    }
+
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('settingsDropdown');
+      if (dd && !dd.classList.contains('hidden') && !dd.contains(e.target)) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    function updateAuthUI() {
+      ensureAuthDefaults();
+      const isAdmin = isAdminAuthenticated();
+      const headerAdmin = document.getElementById('headerAdminBtn');
+      const mobileAdmin = document.getElementById('mobileAdminBtn');
+      if (headerAdmin) {
+        headerAdmin.classList.toggle('hidden', !isAdmin);
+        headerAdmin.classList.toggle('flex', isAdmin);
+      }
+      if (mobileAdmin) {
+        mobileAdmin.classList.toggle('hidden', !isAdmin);
+        mobileAdmin.classList.toggle('flex', isAdmin);
+      }
+
+      const authArea = document.getElementById('settingsAuthArea');
+      if (!authArea) return;
+      if (isAdmin) {
+        authArea.innerHTML = `
+          <div class="px-3 py-2 text-xs text-amber-800 font-bold bg-amber-50 rounded-xl mb-1 flex items-center justify-between">
+            <span>مرحباً، المدير</span>
+            <span class="text-[10px] bg-amber-200 px-1.5 py-0.5 rounded-full">Admin</span>
+          </div>
+          <button onclick="document.getElementById('settingsDropdown').classList.add('hidden');navigate('admin')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-brand-soft/60 text-sm font-bold text-gray-800 transition">
+            <span>🛠️</span><span>فتح لوحة الإدارة</span>
+          </button>
+          <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-red-50 text-sm font-bold text-red-600 transition">
+            <span>🚪</span><span>تسجيل الخروج</span>
+          </button>
+        `;
+      } else if (!state.currentUser) {
+        authArea.innerHTML = `
+          <button onclick="document.getElementById('settingsDropdown').classList.add('hidden');navigate('login')" class="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-brand-soft/60 text-sm font-bold text-brand-dark transition">
+            <span>👤</span><span>تسجيل الدخول كعميل</span>
+          </button>
+          <button onclick="document.getElementById('settingsDropdown').classList.add('hidden');navigate('admin-login')" class="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-amber-50 text-sm font-bold text-amber-800 transition">
+            <span>🔐</span><span>دخول لوحة الإدارة</span>
+          </button>
+        `;
+      } else {
+        authArea.innerHTML = `
+          <div class="px-3 py-2 text-xs text-emerald-800 font-bold bg-brand-soft/60 rounded-xl mb-1">أهلاً، ${state.currentUser.name}</div>
+          <button onclick="document.getElementById('settingsDropdown').classList.add('hidden');navigate('admin-login')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-amber-50 text-sm font-bold text-amber-800 transition">
+            <span>🔐</span><span>دخول الإدارة</span>
+          </button>
+          <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-red-50 text-sm font-bold text-red-600 transition">
+            <span>🚪</span><span>تسجيل الخروج</span>
+          </button>
+        `;
+      }
+    }
+
+    function logoutUser() {
+      clearAdminSession();
+      state.currentUser = null;
+      saveState();
+      updateAuthUI();
+      const dd = document.getElementById('settingsDropdown');
+      if (dd) dd.classList.add('hidden');
+      showToast('تم تسجيل الخروج بنجاح.', 'info');
+      if (currentView === 'admin') navigate('admin-login');
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultData();
+        const parsed = JSON.parse(raw);
+        if (!parsed.products || !parsed.categories) return getDefaultData();
+        return parsed;
+      } catch (e) {
+        return getDefaultData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('تعذر الحفظ في المتصفح (قد تكون المساحة ممتلئة).', 'error');
+      }
+    }
+
+    function resetAllDemoData() {
+      openConfirmModal('إعادة ضبط البيانات', 'سيتم استعادة جميع المنتجات والأقسام والتقييمات والإعدادات الافتراضية ومسح السلة. هل تريد المتابعة؟', () => {
+        const keepAdmin = isAdminAuthenticated();
+        const keepRemember = localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+        state = getDefaultData();
+        if (keepAdmin) setAdminSession(keepRemember);
+        saveState();
+        syncBrandInfo();
+        updateCartBadges();
+        showToast('تمت إعادة ضبط البيانات التجريبية بنجاح.', 'success');
+        navigate(keepAdmin ? 'admin' : 'home');
+      });
+    }
+
+    /*****************************************************************
+     * 3. دوال مساعدة (التسعير، الخصم، التقييم، الإشعارات، التأكيد)
+     *****************************************************************/
+    function formatPrice(val) {
+      return Number(val || 0).toFixed(2) + ' ر.س';
+    }
+
+    function calcDiscountedPrice(price, discount) {
+      if (!discount || !discount.value || Number(discount.value) <= 0) {
+        return { original: price, final: price, saved: 0, percent: 0, hasDiscount: false };
+      }
+      let final = price;
+      let percent = 0;
+      if (discount.type === 'percent') {
+        percent = Math.min(90, Number(discount.value));
+        final = Math.max(0.5, price * (1 - percent / 100));
+      } else if (discount.type === 'fixed') {
+        final = Math.max(0.5, price - Number(discount.value));
+        percent = Math.round(((price - final) / price) * 100);
+      }
+      return {
+        original: price,
+        final: Number(final.toFixed(2)),
+        saved: Number((price - final).toFixed(2)),
+        percent,
+        hasDiscount: final < price
+      };
+    }
+
+    function getCategoryName(catId) {
+      const cat = state.categories.find(c => c.id === catId);
+      return cat ? cat.name : 'عام';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+        ? 'bg-brand-dark text-white'
+        : 'bg-emerald-700 text-white';
+      el.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 slide-up pointer-events-auto`;
+      el.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(10px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmYesBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    function syncBrandInfo() {
+      const s = state.settings;
+      document.title = `${s.storeName} | متجرك اليومي`;
+      document.getElementById('headerStoreName').textContent = s.storeName;
+      document.getElementById('footerStoreName').textContent = s.storeName;
+      document.getElementById('footerCopyName').textContent = s.storeName;
+      document.getElementById('footerStoreDesc').textContent = s.tagline;
+      document.getElementById('footerAddress').textContent = s.address;
+      document.getElementById('footerHours').textContent = s.hours;
+      document.getElementById('footerPhone').textContent = s.phone;
+      document.getElementById('currentYear').textContent = new Date().getFullYear();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim();
+      const d = document.getElementById('desktopSearch');
+      const m = document.getElementById('mobileSearch');
+      if (d && d.value !== val) d.value = val;
+      if (m && m.value !== val) m.value = val;
+      if (currentView !== 'home') {
+        navigate('home');
+      } else {
+        renderHome();
+      }
+    }
+
+    /*****************************************************************
+     * 4. التنقل بين الصفحات (SPA Router) مع حفظ المسار عند التحديث
+     *****************************************************************/
+    function navigate(view, productId = null) {
+      if (view === 'admin' && !isAdminAuthenticated()) {
+        showToast('يرجى تسجيل الدخول كمدير للوصول إلى لوحة الإدارة.', 'error');
+        view = 'admin-login';
+      }
+
+      currentView = view;
+      if (window.location.hash !== '#' + view) {
+        history.replaceState(null, '', '#' + view);
+      }
+
+      if (productId) {
+        selectedProductId = productId;
+        selectedSizeIndex = 0;
+      }
+
+      document.querySelectorAll('.nav-link').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.classList.toggle('bg-brand-soft', active);
+        btn.classList.toggle('text-brand-dark', active);
+      });
+      document.querySelectorAll('.mnav-link').forEach(btn => {
+        const active = btn.dataset.mnav === view;
+        btn.classList.toggle('text-brand-dark', active);
+        btn.classList.toggle('bg-brand-soft', active);
+      });
+
+      const main = document.getElementById('appMain');
+      main.innerHTML = '';
+      if (view === 'home') renderHome();
+      else if (view === 'product') renderProductDetail();
+      else if (view === 'checkout') renderCheckout();
+      else if (view === 'about') renderAbout();
+      else if (view === 'reviews') renderReviews();
+      else if (view === 'login') renderLogin();
+      else if (view === 'register') renderRegister();
+      else if (view === 'admin-login') renderAdminLogin();
+      else if (view === 'admin') renderAdmin();
+      else renderHome();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /*****************************************************************
+     * 5. إدارة سلة المشتريات (Cart + LocalStorage)
+     *****************************************************************/
+    function getCartTotals() {
+      let count = 0;
+      let subtotalBefore = 0;
+      let totalFinal = 0;
+      state.cart.forEach(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (!prod) return;
+        const size = prod.sizes.find(s => s.id === item.sizeId);
+        if (!size) return;
+        const pricing = calcDiscountedPrice(size.price, prod.discount);
+        count += item.qty;
+        subtotalBefore += pricing.original * item.qty;
+        totalFinal += pricing.final * item.qty;
+      });
+      return {
+        count,
+        subtotalBefore: Number(subtotalBefore.toFixed(2)),
+        totalDiscount: Number((subtotalBefore - totalFinal).toFixed(2)),
+        totalFinal: Number(totalFinal.toFixed(2))
+      };
+    }
+
+    function updateCartBadges() {
+      const { count } = getCartTotals();
+      document.getElementById('cartCountBadge').textContent = count;
+      document.getElementById('mobileCartBadge').textContent = count;
+      document.getElementById('drawerItemCountText').textContent = `${count} منتج`;
+    }
+
+    function addToCart(productId, sizeId, qty = 1) {
