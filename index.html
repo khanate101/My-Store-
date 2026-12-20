@@ -997,4 +997,1399 @@
       document.getElementById('drawerItemCountText').textContent = `${count} منتج`;
     }
 
-    function addToCart(productId, sizeId, qty = 1) {
+    function addToCart(productId, sizeId, qty = 1) {      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      const size = prod.sizes.find(s => s.id === sizeId) || prod.sizes[0];
+      if (!size) return;
+      if (size.stock <= 0) {
+        showToast('عذراً، هذا الحجم غير متوفر حالياً.', 'error');
+        return;
+      }
+      const existing = state.cart.find(c => c.productId === productId && c.sizeId === size.id);
+      if (existing) {
+        if (existing.qty + qty > size.stock) {
+          showToast(`الكمية المتوفرة من هذا الحجم هي ${size.stock} فقط.`, 'error');
+          return;
+        }
+        existing.qty += qty;
+      } else {
+        if (qty > size.stock) {
+          showToast(`الكمية المتوفرة هي ${size.stock} فقط.`, 'error');
+          return;
+        }
+        state.cart.push({ productId, sizeId: size.id, qty });
+      }
+      saveState();
+      updateCartBadges();
+      renderCartDrawerItems();
+      showToast(`تمت إضافة "${prod.name}" إلى السلة`, 'success');
+    }
+
+    function updateCartQty(productId, sizeId, delta) {
+      const item = state.cart.find(c => c.productId === productId && c.sizeId === sizeId);
+      if (!item) return;
+      const prod = state.products.find(p => p.id === productId);
+      const size = prod ? prod.sizes.find(s => s.id === sizeId) : null;
+      if (!size) return;
+
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        removeFromCart(productId, sizeId);
+        return;
+      }
+      if (nextQty > size.stock) {
+        showToast(`لا يمكن تجاوز المخزون المتوفر (${size.stock}).`, 'error');
+        return;
+      }
+      item.qty = nextQty;
+      saveState();
+      updateCartBadges();
+      renderCartDrawerItems();
+      if (currentView === 'checkout') renderCheckout();
+    }
+
+    function removeFromCart(productId, sizeId) {
+      state.cart = state.cart.filter(c => !(c.productId === productId && c.sizeId === sizeId));
+      saveState();
+      updateCartBadges();
+      renderCartDrawerItems();
+      if (currentView === 'checkout') renderCheckout();
+      showToast('تم حذف المنتج من السلة.', 'info');
+    }
+
+    function openCartDrawer() {
+      renderCartDrawerItems();
+      const backdrop = document.getElementById('cartDrawerBackdrop');
+      const drawer = document.getElementById('cartDrawer');
+      backdrop.classList.remove('hidden');
+      setTimeout(() => backdrop.classList.remove('opacity-0'), 10);
+      drawer.classList.remove('-translate-x-full');
+    }
+
+    function closeCartDrawer() {
+      const backdrop = document.getElementById('cartDrawerBackdrop');
+      const drawer = document.getElementById('cartDrawer');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('-translate-x-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 220);
+    }
+
+    function renderCartDrawerItems() {
+      const wrap = document.getElementById('cartDrawerItems');
+      const totals = getCartTotals();
+      document.getElementById('cartSubtotalBefore').textContent = formatPrice(totals.subtotalBefore);
+      document.getElementById('cartTotalDiscount').textContent = '-' + formatPrice(totals.totalDiscount);
+      document.getElementById('cartFinalSubtotal').textContent = formatPrice(totals.totalFinal);
+      updateCartBadges();
+
+      if (state.cart.length === 0) {
+        wrap.innerHTML = `
+          <div class="text-center py-14 px-4">
+            <div class="text-5xl mb-3">🧺</div>
+            <h4 class="font-extrabold text-gray-800 mb-1">سلتك فارغة حالياً</h4>
+            <p class="text-xs text-gray-500 mb-4">تصفح الأقسام وأضف احتياجاتك اليومية الطازجة.</p>
+            <button onclick="closeCartDrawer()" class="px-5 py-2.5 rounded-xl bg-brand-soft text-brand-dark font-bold text-sm hover:bg-emerald-200 transition">تصفح المنتجات</button>
+          </div>
+        `;
+        return;
+      }
+
+      wrap.innerHTML = state.cart.map(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (!prod) return '';
+        const size = prod.sizes.find(s => s.id === item.sizeId) || prod.sizes[0];
+        const pricing = calcDiscountedPrice(size.price, prod.discount);
+        const fallback = createFallbackImage(prod.name);
+        return `
+          <div class="bg-white p-3 rounded-2xl border border-emerald-900/10 flex gap-3 items-center shadow-sm">
+            <img src="${prod.image || fallback}" onerror="this.onerror=null;this.src='${fallback}'" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-brand-creamDark" alt="${prod.name}">
+            <div class="flex-1 min-w-0">
+              <h5 class="font-bold text-sm text-gray-900 truncate">${prod.name}</h5>
+              <p class="text-[11px] text-gray-500">الحجم: ${size.label} • المتاح: ${size.stock}</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="font-extrabold text-sm text-brand-dark">${formatPrice(pricing.final * item.qty)}</span>
+                ${pricing.hasDiscount ? `<span class="text-[11px] line-through text-gray-400">${formatPrice(pricing.original * item.qty)}</span>` : ''}
+              </div>
+              <div class="flex items-center justify-between mt-2">
+                <div class="flex items-center gap-1.5 bg-brand-creamDark rounded-xl p-1">
+                  <button onclick="updateCartQty('${prod.id}','${size.id}', -1)" class="w-6 h-6 rounded-lg bg-white text-gray-700 font-bold text-sm shadow-sm hover:bg-gray-100">-</button>
+                  <span class="w-6 text-center text-xs font-extrabold">${item.qty}</span>
+                  <button onclick="updateCartQty('${prod.id}','${size.id}', 1)" class="w-6 h-6 rounded-lg bg-brand-dark text-white font-bold text-sm shadow-sm hover:bg-brand-main">+</button>
+                </div>
+                <button onclick="removeFromCart('${prod.id}','${size.id}')" class="text-xs text-red-600 font-bold hover:underline">حذف</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function proceedToCheckout() {
+      if (state.cart.length === 0) {
+        showToast('أضف منتجاً واحداً على الأقل لإتمام الطلب.', 'error');
+        return;
+      }
+      closeCartDrawer();
+      navigate('checkout');
+    }
+
+    /*****************************************************************
+     * 6. بطاقة المنتج الموحدة
+     *****************************************************************/
+    function productCardHTML(prod) {
+      const firstSize = prod.sizes[0] || { id: 'def', label: 'قياسي', price: 0, stock: 0 };
+      const pricing = calcDiscountedPrice(firstSize.price, prod.discount);
+      const fallback = createFallbackImage(prod.name);
+      const outOfStock = prod.sizes.every(s => s.stock <= 0);
+      return `
+        <article class="bg-white rounded-3xl border border-emerald-900/10 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group">
+          <div class="relative aspect-[4/3] bg-brand-creamDark overflow-hidden cursor-pointer" onclick="navigate('product', '${prod.id}')">
+            <img src="${prod.image || fallback}" onerror="this.onerror=null;this.src='${fallback}'" alt="${prod.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" />
+            <div class="absolute top-2.5 right-2.5 flex flex-col gap-1">
+              ${pricing.hasDiscount ? `<span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-extrabold shadow">خصم ${pricing.percent}%</span>` : ''}
+              ${prod.isNew ? `<span class="px-2.5 py-0.5 rounded-full bg-brand-light text-white text-[11px] font-extrabold shadow">جديد</span>` : ''}
+              ${prod.isBestSeller ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-extrabold shadow">الأكثر مبيعاً</span>` : ''}
+            </div>
+            ${outOfStock ? `<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="bg-white text-gray-900 px-3 py-1 rounded-full text-xs font-extrabold">نفد المخزون</span></div>` : ''}
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col">
+            <span class="text-[11px] font-bold text-emerald-700">${getCategoryName(prod.categoryId)}</span>
+            <h3 onclick="navigate('product', '${prod.id}')" class="font-extrabold text-sm sm:text-base text-gray-900 mt-0.5 line-clamp-1 cursor-pointer hover:text-brand-dark transition">${prod.name}</h3>
+            <p class="text-xs text-gray-500 mt-1 line-clamp-2 flex-1">${prod.desc}</p>
+            <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm sm:text-base font-extrabold text-brand-dark">${formatPrice(pricing.final)}</div>
+                ${pricing.hasDiscount
+                  ? `<div class="text-[11px] line-through text-gray-400">${formatPrice(pricing.original)}</div>`
+                  : `<div class="text-[11px] text-gray-400">${prod.sizes.length > 1 ? `من ${firstSize.label}` : firstSize.label}</div>`
+                }
+              </div>
+              <button
+                onclick="addToCart('${prod.id}','${firstSize.id}', 1)"
+                ${firstSize.stock <= 0 ? 'disabled' : ''}
+                class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1 ${firstSize.stock <= 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-brand-dark hover:bg-brand-main text-white'}"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>أضف</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /*****************************************************************
+     * 7. الصفحة الرئيسية (Home View)
+     *****************************************************************/
+    function renderHome() {
+      const main = document.getElementById('appMain');
+      const filtered = state.products.filter(p => {
+        const matchCat = currentCategory === 'all' || p.categoryId === currentCategory;
+        const q = searchQuery.toLowerCase();
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || getCategoryName(p.categoryId).toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const offers = state.products.filter(p => p.discount && p.discount.value > 0);
+      const bestSellers = state.products.filter(p => p.isBestSeller);
+      const newArrivals = state.products.filter(p => p.isNew);
+
+      main.innerHTML = `
+        <div class="space-y-8 fade-in">
+          ${!searchQuery ? `
+          <section class="relative overflow-hidden rounded-3xl bg-gradient-to-l from-brand-dark via-brand-main to-emerald-700 text-white p-6 sm:p-10 shadow-lg">
+            <div class="relative z-10 max-w-2xl">
+              <span class="inline-block px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-emerald-100 text-xs font-bold mb-3">🌿 عروض الأسبوع الطازجة</span>
+              <h2 class="text-2xl sm:text-4xl font-extrabold leading-snug mb-3">كل احتياجات بيتك اليومية.. طازجة وتصلك بسرعة!</h2>
+              <p class="text-sm sm:text-base text-emerald-100/90 mb-5">${state.settings.tagline}</p>
+              <div class="flex flex-wrap gap-3">
+                <a href="#offersSection" class="px-5 py-2.5 rounded-2xl bg-brand-light hover:bg-emerald-400 text-brand-dark font-extrabold text-sm shadow transition">تسوق العروض الآن</a>
+                <button onclick="navigate('reviews')" class="px-5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition">آراء عملائنا (${state.reviews.length})</button>
+              </div>
+            </div>
+            <div class="hidden md:block absolute -left-8 -bottom-10 text-[160px] opacity-20 select-none pointer-events-none">🥬</div>
+          </section>
+          ` : ''}
+
+          <section>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark">تصفح الأقسام</h2>
+              ${currentCategory !== 'all' ? `<button onclick="currentCategory='all';renderHome()" class="text-xs font-bold text-emerald-700 hover:underline">عرض الكل</button>` : ''}
+            </div>
+            <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-2">
+              <button onclick="currentCategory='all';renderHome()" class="shrink-0 px-4 py-2.5 rounded-2xl text-sm font-bold border transition flex items-center gap-2 ${currentCategory === 'all' ? 'bg-brand-dark text-white border-brand-dark shadow' : 'bg-white text-gray-700 border-emerald-900/10 hover:bg-brand-soft'}">
+                <span>🧺</span><span>الكل (${state.products.length})</span>
+              </button>
+              ${state.categories.map(cat => {
+                const count = state.products.filter(p => p.categoryId === cat.id).length;
+                const active = currentCategory === cat.id;
+                return `
+                  <button onclick="currentCategory='${cat.id}';renderHome()" class="shrink-0 px-4 py-2.5 rounded-2xl text-sm font-bold border transition flex items-center gap-2 ${active ? 'bg-brand-dark text-white border-brand-dark shadow' : 'bg-white text-gray-700 border-emerald-900/10 hover:bg-brand-soft'}">
+                    <span>${cat.icon || '🛒'}</span><span>${cat.name} (${count})</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          ${(searchQuery || currentCategory !== 'all') ? `
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark">
+                ${searchQuery ? `نتائج البحث عن: "${searchQuery}"` : getCategoryName(currentCategory)}
+                <span class="text-sm font-semibold text-gray-500">(${filtered.length} منتج)</span>
+              </h2>
+              ${searchQuery ? `<button onclick="handleSearch('')" class="text-xs font-bold text-red-600 hover:underline">مسح البحث</button>` : ''}
+            </div>
+            ${filtered.length > 0
+              ? `<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${filtered.map(productCardHTML).join('')}</div>`
+              : `<div class="bg-white rounded-3xl p-10 text-center border border-emerald-900/10"><div class="text-5xl mb-2">🔍</div><p class="font-bold text-gray-700">لا توجد منتجات مطابقة لبحثك.</p></div>`
+            }
+          </section>
+          ` : `
+          ${offers.length > 0 ? `
+          <section id="offersSection">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark flex items-center gap-2">🔥 عروض وخصومات خاصة</h2>
+              <span class="text-xs font-bold text-red-600 bg-red-50 px-3 py-1 rounded-full">${offers.length} عروض</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${offers.slice(0, 8).map(productCardHTML).join('')}</div>
+          </section>
+          ` : ''}
+
+          ${bestSellers.length > 0 ? `
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark flex items-center gap-2">⭐ الأكثر مبيعاً</h2>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${bestSellers.slice(0, 8).map(productCardHTML).join('')}</div>
+          </section>
+          ` : ''}
+
+          ${newArrivals.length > 0 ? `
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark flex items-center gap-2">✨ وصل حديثاً</h2>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${newArrivals.slice(0, 4).map(productCardHTML).join('')}</div>
+          </section>
+          ` : ''}
+
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg sm:text-xl font-extrabold text-brand-dark">جميع المنتجات (${state.products.length})</h2>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${state.products.map(productCardHTML).join('')}</div>
+          </section>
+          `}
+        </div>
+      `;
+    }
+
+    /*****************************************************************
+     * 8. صفحة تفاصيل المنتج
+     *****************************************************************/
+    function renderProductDetail() {
+      const prod = state.products.find(p => p.id === selectedProductId);
+      if (!prod) { navigate('home'); return; }
+      if (selectedSizeIndex >= prod.sizes.length) selectedSizeIndex = 0;
+      const size = prod.sizes[selectedSizeIndex];
+      const pricing = calcDiscountedPrice(size.price, prod.discount);
+      const fallback = createFallbackImage(prod.name);
+      const related = state.products.filter(p => p.categoryId === prod.categoryId && p.id !== prod.id).slice(0, 4);
+
+      document.getElementById('appMain').innerHTML = `
+        <div class="space-y-8 fade-in">
+          <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-brand-dark hover:underline">
+            <svg class="w-4 h-4 rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
+            <span>العودة للمتجر</span>
+          </button>
+
+          <div class="bg-white rounded-3xl border border-emerald-900/10 p-4 sm:p-8 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10">
+            <div class="relative rounded-2xl overflow-hidden bg-brand-creamDark aspect-square sm:aspect-[4/3]">
+              <img src="${prod.image || fallback}" onerror="this.onerror=null;this.src='${fallback}'" alt="${prod.name}" class="w-full h-full object-cover" />
+              ${pricing.hasDiscount ? `<span class="absolute top-3 right-3 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-extrabold shadow">خصم ${pricing.percent}%</span>` : ''}
+            </div>
+
+            <div class="flex flex-col justify-between">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                  <span class="px-3 py-1 rounded-full bg-brand-soft text-brand-dark text-xs font-bold">${getCategoryName(prod.categoryId)}</span>
+                  ${prod.isBestSeller ? `<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">الأكثر مبيعاً</span>` : ''}
+                  ${prod.isNew ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">جديد</span>` : ''}
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-3">${prod.name}</h1>
+                <p class="text-sm sm:text-base text-gray-600 leading-relaxed mb-5">${prod.desc}</p>
+
+                <div class="mb-5">
+                  <label class="block text-sm font-extrabold text-gray-800 mb-2">اختر الحجم / العبوة:</label>
+                  <div class="flex flex-wrap gap-2">
+                    ${prod.sizes.map((s, idx) => `
+                      <button
+                        onclick="selectedSizeIndex=${idx};renderProductDetail()"
+                        class="px-4 py-2 rounded-xl text-sm font-bold border transition ${idx === selectedSizeIndex ? 'bg-brand-dark text-white border-brand-dark shadow' : 'bg-brand-creamDark text-gray-700 border-emerald-900/10 hover:bg-brand-soft'}"
+                      >
+                        ${s.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="bg-brand-creamDark rounded-2xl p-4 flex items-center justify-between mb-6">
+                  <div>
+                    <div class="text-xs text-gray-500 mb-0.5">السعر للحجم المختار</div>
+                    <div class="flex items-baseline gap-2">
+                      <span class="text-2xl font-extrabold text-brand-dark">${formatPrice(pricing.final)}</span>
+                      ${pricing.hasDiscount ? `<span class="text-sm line-through text-gray-400">${formatPrice(pricing.original)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-left">
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-bold ${size.stock > 5 ? 'bg-emerald-100 text-emerald-800' : size.stock > 0 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700'}">
+                      ${size.stock > 0 ? `متوفر: ${size.stock}` : 'نفد المخزون'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onclick="addToCart('${prod.id}','${size.id}', 1)"
+                ${size.stock <= 0 ? 'disabled' : ''}
+                class="w-full py-3.5 rounded-2xl font-extrabold text-base shadow-md transition flex items-center justify-center gap-2 ${size.stock <= 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-brand-dark hover:bg-brand-main text-white'}"
+              >
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                <span>${size.stock <= 0 ? 'غير متوفر حالياً' : 'إضافة إلى السلة'}</span>
+              </button>
+            </div>
+          </div>
+
+          ${related.length > 0 ? `
+          <section>
+            <h2 class="text-xl font-extrabold text-brand-dark mb-4">منتجات مشابهة من نفس القسم</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5">${related.map(productCardHTML).join('')}</div>
+          </section>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /*****************************************************************
+     * 9. صفحة إتمام الطلب عبر واتساب
+     *****************************************************************/
+    let checkoutDraft = {
+      name: '', phone: '', deliveryType: 'delivery', zoneId: '', address: '', payment: 'cash', notes: ''
+    };
+
+    function renderCheckout() {
+      ensureAuthDefaults();
+      if (state.currentUser && state.currentUser.role === 'customer') {
+        if (!checkoutDraft.name) checkoutDraft.name = state.currentUser.name || '';
+        if (!checkoutDraft.phone) checkoutDraft.phone = state.currentUser.phone || '';
+        if (!checkoutDraft.address && state.currentUser.mapAddress) checkoutDraft.address = state.currentUser.mapAddress;
+      }
+      if (state.cart.length === 0) {
+        document.getElementById('appMain').innerHTML = `
+          <div class="bg-white rounded-3xl p-12 text-center border border-emerald-900/10 fade-in">
+            <div class="text-5xl mb-3">🛒</div>
+            <h2 class="text-xl font-extrabold text-gray-800 mb-2">السلة فارغة</h2>
+            <p class="text-sm text-gray-500 mb-5">أضف بعض المنتجات أولاً لإتمام طلبك عبر واتساب.</p>
+            <button onclick="navigate('home')" class="px-6 py-2.5 rounded-2xl bg-brand-dark text-white font-bold text-sm">العودة للتسوق</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!checkoutDraft.zoneId && state.deliveryZones.length > 0) {
+        checkoutDraft.zoneId = state.deliveryZones[0].id;
+      }
+      const selectedZone = state.deliveryZones.find(z => z.id === checkoutDraft.zoneId);
+      const deliveryFee = checkoutDraft.deliveryType === 'delivery' && selectedZone ? Number(selectedZone.fee) : 0;
+      const totals = getCartTotals();
+      const grandTotal = totals.totalFinal + deliveryFee;
+
+      document.getElementById('appMain').innerHTML = `
+        <div class="fade-in max-w-5xl mx-auto">
+          <div class="flex items-center justify-between mb-5">
+            <h1 class="text-2xl font-extrabold text-brand-dark">إتمام الطلب عبر واتساب</h1>
+            <button onclick="navigate('home')" class="text-sm font-bold text-emerald-700 hover:underline">متابعة التسوق</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form id="checkoutForm" onsubmit="submitOrderToWhatsApp(event)" class="lg:col-span-2 bg-white rounded-3xl p-5 sm:p-7 border border-emerald-900/10 shadow-sm space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">اسم العميل *</label>
+                  <input required type="text" value="${checkoutDraft.name}" oninput="checkoutDraft.name=this.value" placeholder="مثال: محمد العبد الله" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">رقم الهاتف *</label>
+                  <input required type="tel" value="${checkoutDraft.phone}" oninput="checkoutDraft.phone=this.value" placeholder="05xxxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-bold text-gray-800 mb-2">طريقة الاستلام *</label>
+                <div class="grid grid-cols-2 gap-3">
+                  <button type="button" onclick="checkoutDraft.deliveryType='delivery';renderCheckout()" class="py-3 px-4 rounded-2xl border text-sm font-bold transition ${checkoutDraft.deliveryType === 'delivery' ? 'bg-brand-dark text-white border-brand-dark shadow' : 'bg-brand-creamDark text-gray-700 border-emerald-900/10'}">🚚 توصيل للمنزل</button>
+                  <button type="button" onclick="checkoutDraft.deliveryType='pickup';renderCheckout()" class="py-3 px-4 rounded-2xl border text-sm font-bold transition ${checkoutDraft.deliveryType === 'pickup' ? 'bg-brand-dark text-white border-brand-dark shadow' : 'bg-brand-creamDark text-gray-700 border-emerald-900/10'}">🏪 استلام من البقالة</button>
+                </div>
+              </div>
+
+              ${checkoutDraft.deliveryType === 'delivery' ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-brand-soft/50 p-4 rounded-2xl border border-emerald-200">
+                <div>
+                  <label class="block text-sm font-bold text-brand-dark mb-1">المنطقة (رسوم التوصيل) *</label>
+                  <select onchange="checkoutDraft.zoneId=this.value;renderCheckout()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-900/10 text-sm outline-none">
+                    ${state.deliveryZones.map(z => `<option value="${z.id}" ${z.id === checkoutDraft.zoneId ? 'selected' : ''}>${z.name} (${formatPrice(z.fee)})</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-brand-dark mb-1">العنوان التفصيلي *</label>
+                  <input required type="text" value="${checkoutDraft.address}" oninput="checkoutDraft.address=this.value" placeholder="الشارع، رقم المبنى، الشقة..." class="w-full px-4 py-2.5 rounded-xl bg-white border border-emerald-900/10 text-sm outline-none" />
+                </div>
+              </div>
+              ` : ''}
+
+              <div>
+                <label class="block text-sm font-bold text-gray-800 mb-2">طريقة الدفع</label>
+                <div class="grid grid-cols-2 gap-3">
+                  <button type="button" onclick="checkoutDraft.payment='cash';renderCheckout()" class="py-2.5 rounded-xl border text-sm font-bold transition ${checkoutDraft.payment === 'cash' ? 'bg-brand-soft text-brand-dark border-brand-dark' : 'bg-brand-creamDark text-gray-700 border-emerald-900/10'}">💵 نقداً عند الاستلام</button>
+                  <button type="button" onclick="checkoutDraft.payment='bank';renderCheckout()" class="py-2.5 rounded-xl border text-sm font-bold transition ${checkoutDraft.payment === 'bank' ? 'bg-brand-soft text-brand-dark border-brand-dark' : 'bg-brand-creamDark text-gray-700 border-emerald-900/10'}">🏦 تحويل بنكي</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-bold text-gray-800 mb-1">ملاحظات إضافية (اختياري)</label>
+                <textarea rows="2" oninput="checkoutDraft.notes=this.value" placeholder="مثال: يفضل أن يكون الموز أخضر قليلاً..." class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm">${checkoutDraft.notes}</textarea>
+              </div>
+
+              <div class="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-2xl text-xs leading-relaxed">
+                <strong>ملاحظة مهمة:</strong> لا يتم إرسال الطلب تلقائياً. عند الضغط على الزر أدناه سيُفتح تطبيق واتساب برسالة منظمة تحتوي على كامل طلبك، وما عليك سوى الضغط على <strong>إرسال</strong> في واتساب.
+              </div>
+
+              <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-base shadow-md transition flex items-center justify-center gap-2">
+                <span>فتح واتساب وإرسال الطلب</span>
+              </button>
+            </form>
+
+            <div class="bg-white rounded-3xl p-5 border border-emerald-900/10 shadow-sm h-fit space-y-3">
+              <h3 class="font-extrabold text-lg text-brand-dark border-b border-gray-100 pb-2">ملخص الطلب</h3>
+              <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                ${state.cart.map(item => {
+                  const prod = state.products.find(p => p.id === item.productId);
+                  const size = prod ? prod.sizes.find(s => s.id === item.sizeId) : null;
+                  if (!prod || !size) return '';
+                  const pr = calcDiscountedPrice(size.price, prod.discount);
+                  return `
+                    <div class="flex justify-between text-xs gap-2 py-1.5 border-b border-dashed border-gray-100">
+                      <div>
+                        <div class="font-bold text-gray-800">${prod.name}</div>
+                        <div class="text-gray-500">${size.label} × ${item.qty}</div>
+                      </div>
+                      <div class="font-extrabold text-brand-dark shrink-0">${formatPrice(pr.final * item.qty)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="space-y-1.5 text-sm pt-2">
+                <div class="flex justify-between text-gray-600"><span>المجموع قبل الخصم</span><span>${formatPrice(totals.subtotalBefore)}</span></div>
+                <div class="flex justify-between text-emerald-700 font-semibold"><span>الخصومات</span><span>-${formatPrice(totals.totalDiscount)}</span></div>
+                <div class="flex justify-between text-gray-600"><span>رسوم التوصيل</span><span>${deliveryFee > 0 ? formatPrice(deliveryFee) : 'مجاني (استلام)'}</span></div>
+                <div class="flex justify-between text-base font-extrabold text-brand-dark pt-2 border-t border-gray-200">
+                  <span>المبلغ النهائي</span><span>${formatPrice(grandTotal)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitOrderToWhatsApp(e) {
+      e.preventDefault();
+      if (!checkoutDraft.name.trim() || !checkoutDraft.phone.trim()) {
+        showToast('يرجى إدخال الاسم ورقم الهاتف.', 'error');
+        return;
+      }
+      const selectedZone = state.deliveryZones.find(z => z.id === checkoutDraft.zoneId);
+      const deliveryFee = checkoutDraft.deliveryType === 'delivery' && selectedZone ? Number(selectedZone.fee) : 0;
+      const totals = getCartTotals();
+      const grandTotal = totals.totalFinal + deliveryFee;
+
+      let msg = `🛒 *طلب جديد - ${state.settings.storeName}*\n`;
+      msg += `━━━━━━━━━━━━━━━━\n`;
+      msg += `👤 *العميل:* ${checkoutDraft.name}\n`;
+      msg += `📞 *الهاتف:* ${checkoutDraft.phone}\n`;
+      msg += `🚚 *طريقة الاستلام:* ${checkoutDraft.deliveryType === 'delivery' ? 'توصيل للمنزل' : 'استلام من البقالة'}\n`;
+      if (checkoutDraft.deliveryType === 'delivery') {
+        msg += `📍 *المنطقة:* ${selectedZone ? selectedZone.name : '-'}\n`;
+        msg += `🏠 *العنوان:* ${checkoutDraft.address || '-'}\n`;
+      }
+      msg += `💳 *طريقة الدفع:* ${checkoutDraft.payment === 'cash' ? 'نقداً عند الاستلام' : 'تحويل بنكي'}\n`;
+      if (checkoutDraft.notes.trim()) msg += `📝 *ملاحظات:* ${checkoutDraft.notes.trim()}\n`;
+      msg += `━━━━━━━━━━━━━━━━\n`;
+      msg += `*المنتجات:*\n`;
+      state.cart.forEach((item, idx) => {
+        const prod = state.products.find(p => p.id === item.productId);
+        const size = prod ? prod.sizes.find(s => s.id === item.sizeId) : null;
+        if (!prod || !size) return;
+        const pr = calcDiscountedPrice(size.price, prod.discount);
+        msg += `${idx + 1}. ${prod.name} (${size.label}) × ${item.qty} = ${formatPrice(pr.final * item.qty)}\n`;
+      });
+      msg += `━━━━━━━━━━━━━━━━\n`;
+      msg += `المجموع قبل الخصم: ${formatPrice(totals.subtotalBefore)}\n`;
+      msg += `الخصومات: -${formatPrice(totals.totalDiscount)}\n`;
+      msg += `رسوم التوصيل: ${formatPrice(deliveryFee)}\n`;
+      msg += `💰 *الإجمالي النهائي:* ${formatPrice(grandTotal)}\n`;
+
+      const cleanPhone = String(state.settings.whatsapp).replace(/\D/g, '');
+      const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+      showToast('تم تجهيز رسالة طلبك في واتساب، يرجى الضغط على إرسال.', 'success');
+    }
+
+    /*****************************************************************
+     * 9.5. صفحة تسجيل دخول الإدارة الاحترافية + تسجيل دخول العملاء
+     *****************************************************************/
+    function renderAdminLogin() {
+      if (isAdminAuthenticated()) {
+        navigate('admin');
+        return;
+      }
+
+      document.getElementById('appMain').innerHTML = `
+        <div class="max-w-md mx-auto fade-in py-6 sm:py-10">
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-md space-y-5">
+            <div class="text-center">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-dark to-brand-light text-white mx-auto mb-3 flex items-center justify-center text-3xl shadow-sm">
+                🔐
+              </div>
+              <h1 class="text-2xl font-extrabold text-brand-dark">تسجيل دخول الإدارة</h1>
+              <p class="text-xs text-gray-500 mt-1">أدخل بيانات المدير للوصول إلى لوحة تحكم ${state.settings.storeName}</p>
+            </div>
+
+            <form onsubmit="handleAdminLoginSubmit(event)" class="space-y-4">
+              <div>
+                <label for="adminLoginUser" class="block text-sm font-bold text-gray-800 mb-1">اسم المستخدم *</label>
+                <div class="relative">
+                  <input
+                    required
+                    id="adminLoginUser"
+                    type="text"
+                    autocomplete="username"
+                    placeholder="أدخل اسم المستخدم"
+                    class="w-full pr-10 pl-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm transition"
+                  />
+                  <svg class="w-4 h-4 text-emerald-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                </div>
+              </div>
+
+              <div>
+                <label for="adminLoginPass" class="block text-sm font-bold text-gray-800 mb-1">كلمة المرور *</label>
+                <div class="relative">
+                  <input
+                    required
+                    id="adminLoginPass"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="أدخل كلمة المرور"
+                    class="w-full pr-10 pl-11 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm transition"
+                  />
+                  <svg class="w-4 h-4 text-emerald-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                  <button
+                    type="button"
+                    onclick="togglePasswordVisibility('adminLoginPass', 'adminEyeIcon')"
+                    class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-brand-dark transition p-1"
+                    title="إظهار أو إخفاء كلمة المرور"
+                  >
+                    <span id="adminEyeIcon" class="text-sm select-none">👁️</span>
+                  </button>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer select-none">
+                <input id="adminRememberMe" type="checkbox" checked class="w-4 h-4 rounded accent-brand-dark" />
+                <span>تذكر تسجيل الدخول لهذا الجهاز</span>
+              </label>
+
+              <div id="adminLoginError" class="hidden bg-red-50 border border-red-200 text-red-700 p-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+                <span>⚠️</span>
+                <span>اسم المستخدم أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.</span>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-2xl bg-brand-dark hover:bg-brand-main text-white font-extrabold text-sm shadow-md transition">
+                دخول إلى لوحة الإدارة
+              </button>
+            </form>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-900 leading-relaxed">
+              <strong>تنبيه تجريبي:</strong> هذا نموذج Front-End فقط. المصادقة المخزنة في المتصفح (JavaScript / LocalStorage) ليست حماية حقيقية ويجب استبدالها بمصادقة آمنة من جهة الخادم عند ربط الموقع بـ PHP وMySQL.
+            </div>
+
+            <div class="text-center pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
+              <button onclick="navigate('home')" class="font-bold text-gray-500 hover:text-brand-dark transition">← العودة للمتجر</button>
+              <button onclick="navigate('login')" class="font-bold text-emerald-700 hover:underline">دخول العملاء</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePasswordVisibility(inputId, iconId) {
+      const input = document.getElementById(inputId);
+      const icon = document.getElementById(iconId);
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      if (icon) icon.textContent = isHidden ? '🙈' : '👁️';
+    }
+
+    function handleAdminLoginSubmit(e) {
+      e.preventDefault();
+      ensureAuthDefaults();
+      const username = document.getElementById('adminLoginUser').value.trim();
+      const password = document.getElementById('adminLoginPass').value;
+      const remember = document.getElementById('adminRememberMe').checked;
+      const errorBox = document.getElementById('adminLoginError');
+
+      if (username === DEFAULT_ADMIN_USER && password === DEFAULT_ADMIN_PASS) {
+        errorBox.classList.add('hidden');
+        setAdminSession(remember);
+        showToast('تم تسجيل دخول المدير بنجاح.', 'success');
+        navigate('admin');
+        return;
+      }
+
+      errorBox.classList.remove('hidden');
+      showToast('بيانات الدخول غير صحيحة.', 'error');
+    }
+
+    function renderLogin() {
+      document.getElementById('appMain').innerHTML = `
+        <div class="max-w-md mx-auto fade-in py-4">
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-sm space-y-5">
+            <div class="text-center">
+              <div class="w-14 h-14 rounded-2xl bg-brand-soft text-brand-dark mx-auto mb-3 flex items-center justify-center text-3xl">👤</div>
+              <h1 class="text-2xl font-extrabold text-brand-dark">تسجيل الدخول كعميل</h1>
+              <p class="text-xs text-gray-500 mt-1">أدخل اسم المستخدم وكلمة المرور للمتابعة.</p>
+            </div>
+            <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-sm font-bold text-gray-800 mb-1">اسم المستخدم *</label>
+                <input required id="loginUser" type="text" placeholder="أدخل اسم المستخدم" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm" />
+              </div>
+              <div>
+                <label class="block text-sm font-bold text-gray-800 mb-1">كلمة المرور *</label>
+                <div class="relative">
+                  <input required id="loginPass" type="password" placeholder="أدخل كلمة المرور" class="w-full px-4 pl-10 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 focus:ring-2 focus:ring-brand-light outline-none text-sm" />
+                  <button type="button" onclick="togglePasswordVisibility('loginPass', 'custEyeIcon')" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-brand-dark p-1">
+                    <span id="custEyeIcon" class="text-sm">👁️</span>
+                  </button>
+                </div>
+              </div>
+              <div id="loginErrorBox" class="hidden bg-red-50 border border-red-200 text-red-700 p-3 rounded-2xl text-xs font-bold text-center space-y-2">
+                <p>الحساب غير موجود. الرجاء إنشاء حساب عميل جديد.</p>
+                <button type="button" onclick="navigate('register')" class="px-4 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold">إنشاء حساب عميل الآن</button>
+              </div>
+              <button type="submit" class="w-full py-3 rounded-2xl bg-brand-dark hover:bg-brand-main text-white font-extrabold text-sm shadow transition">دخول</button>
+            </form>
+            <div class="text-center pt-2 border-t border-gray-100 space-y-2">
+              <p class="text-xs text-gray-500">ليس لديك حساب عميل؟</p>
+              <button onclick="navigate('register')" class="text-sm font-extrabold text-emerald-700 hover:underline">إنشاء حساب عميل جديد ←</button>
+              <div class="pt-1">
+                <button onclick="navigate('admin-login')" class="text-xs font-bold text-amber-800 hover:underline">هل أنت مدير المتجر؟ تسجيل دخول الإدارة</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      ensureAuthDefaults();
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const errBox = document.getElementById('loginErrorBox');
+
+      if (username === DEFAULT_ADMIN_USER && password === DEFAULT_ADMIN_PASS) {
+        setAdminSession(true);
+        showToast('تم تسجيل الدخول بنجاح.', 'success');
+        navigate('admin');
+        return;
+      }
+
+      const customer = state.customers.find(c => c.username === username && c.password === password);
+      if (customer) {
+        state.currentUser = { ...customer, role: 'customer' };
+        saveState();
+        updateAuthUI();
+        showToast(`مرحباً بك يا ${customer.name}!`, 'success');
+        navigate('home');
+        return;
+      }
+
+      errBox.classList.remove('hidden');
+      showToast('الرجاء إنشاء حساب عميل.', 'error');
+    }
+
+    function renderRegister() {
+      registerCoords = { lat: 24.7136, lng: 46.6753, label: '' };
+      document.getElementById('appMain').innerHTML = `
+        <div class="max-w-2xl mx-auto fade-in py-4">
+          <div class="bg-white rounded-3xl p-5 sm:p-8 border border-emerald-900/10 shadow-sm space-y-5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-2xl font-extrabold text-brand-dark">إنشاء حساب عميل</h1>
+                <p class="text-xs text-gray-500 mt-1">أدخل بياناتك وحدد عنوانك الحالي من الخريطة مباشرة.</p>
+              </div>
+              <button onclick="navigate('login')" class="text-xs font-bold text-emerald-700 hover:underline">لدي حساب</button>
+            </div>
+
+            <form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">الاسم الكامل *</label>
+                  <input required id="regName" type="text" placeholder="مثال: أحمد محمد" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">رقم الهاتف *</label>
+                  <input required id="regPhone" type="tel" placeholder="05xxxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">اسم المستخدم *</label>
+                  <input required id="regUser" type="text" placeholder="اسم للدخول لاحقاً" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-gray-800 mb-1">كلمة المرور *</label>
+                  <input required id="regPass" type="password" placeholder="أدخل كلمة مرور" class="w-full px-4 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none" />
+                </div>
+              </div>
+
+              <div class="space-y-2 bg-brand-creamDark p-3.5 rounded-2xl border border-emerald-900/10">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="text-sm font-extrabold text-brand-dark">📍 تحديد عنوانك من الخريطة *</label>
+                  <button type="button" onclick="locateUserOnMap()" class="px-3 py-1.5 rounded-xl bg-brand-dark hover:bg-brand-main text-white text-xs font-bold transition">موقعي الحالي (GPS)</button>
+                </div>
+                <div id="registerMap" class="w-full h-64 rounded-2xl overflow-hidden border border-emerald-900/10 z-0"></div>
+                <p id="selectedMapLabel" class="text-xs font-bold text-emerald-700">اضغط على الخريطة أو استخدم زر موقعي الحالي لتحديد عنوانك.</p>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-2xl bg-brand-dark hover:bg-brand-main text-white font-extrabold text-sm shadow transition">إنشاء الحساب والدخول</button>
+            </form>
+          </div>
+        </div>
+      `;
+
+      setTimeout(initRegisterMap, 100);
+    }
+
+    function initRegisterMap() {
+      const mapEl = document.getElementById('registerMap');
+      if (!mapEl) return;
+      if (typeof L === 'undefined') {
+        mapEl.className = 'w-full rounded-2xl border border-emerald-900/10 bg-brand-creamDark p-4 space-y-2';
+        mapEl.innerHTML = '<p class="text-xs text-gray-600">الخريطة التفاعلية غير متاحة في هذه النسخة. استخدم زر موقعي الحالي، أو اكتب عنوانك:</p><input id="manualAddr" type="text" placeholder="الحي، الشارع، أقرب معلم" class="w-full px-3 py-2 rounded-xl border border-emerald-900/10 text-sm" oninput="manualAddress(this.value)" />';
+        return;
+      }
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+
+      leafletMap = L.map('registerMap').setView([registerCoords.lat, registerCoords.lng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(leafletMap);
+
+      leafletMarker = L.marker([registerCoords.lat, registerCoords.lng], { draggable: true }).addTo(leafletMap);
+      updateMapSelection(registerCoords.lat, registerCoords.lng, false);
+
+      leafletMap.on('click', (e) => {
+        leafletMarker.setLatLng(e.latlng);
+        updateMapSelection(e.latlng.lat, e.latlng.lng, true);
+      });
+      leafletMarker.on('dragend', () => {
+        const pos = leafletMarker.getLatLng();
+        updateMapSelection(pos.lat, pos.lng, true);
+      });
+    }
+
+    function manualAddress(v) {
+      v = v.trim();
+      registerCoords = { lat: registerCoords.lat, lng: registerCoords.lng, label: v.length > 3 ? 'https://maps.google.com/?q=' + encodeURIComponent(v) : '' };
+      const lbl = document.getElementById('selectedMapLabel');
+      if (lbl && v.length > 3) lbl.textContent = 'تم حفظ العنوان: ' + v;
+    }
+
+    function updateMapSelection(lat, lng, confirmed = true) {
+      registerCoords = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        label: confirmed ? `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}` : ''
+      };
+      const lbl = document.getElementById('selectedMapLabel');
+      if (lbl && confirmed) {
+        lbl.textContent = `تم تحديد الموقع: ${registerCoords.lat}, ${registerCoords.lng}`;
+      }
+    }
+
+    function locateUserOnMap() {
+      if (!navigator.geolocation) {
+        showToast('المتصفح لا يدعم تحديد الموقع التلقائي، حدد الموقع بالنقر على الخريطة.', 'error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (leafletMap && leafletMarker) {
+            leafletMap.setView([latitude, longitude], 16);
+            leafletMarker.setLatLng([latitude, longitude]);
+          }
+          updateMapSelection(latitude, longitude, true);
+          showToast('تم تحديد موقعك الحالي على الخريطة.', 'success');
+        },
+        () => {
+          showToast('تعذر الوصول للموقع، يرجى النقر على الخريطة لتحديد مكانك.', 'error');
+        }
+      );
+    }
+
+    function handleRegisterSubmit(e) {
+      e.preventDefault();
+      ensureAuthDefaults();
+      const name = document.getElementById('regName').value.trim();
+      const phone = document.getElementById('regPhone').value.trim();
+      const username = document.getElementById('regUser').value.trim();
+      const password = document.getElementById('regPass').value;
+
+      if (!registerCoords.label) {
+        showToast('الرجاء تحديد عنوانك من الخريطة أولاً.', 'error');
+        return;
+      }
+      if (username === DEFAULT_ADMIN_USER || state.customers.some(c => c.username === username)) {
+        showToast('اسم المستخدم مستخدم مسبقاً، اختر اسماً آخر.', 'error');
+        return;
+      }
+
+      const newCustomer = {
+        id: 'cu' + Date.now(),
+        name,
+        phone,
+        username,
+        password,
+        lat: registerCoords.lat,
+        lng: registerCoords.lng,
+        mapAddress: registerCoords.label
+      };
+      state.customers.push(newCustomer);
+      state.currentUser = { ...newCustomer, role: 'customer' };
+      saveState();
+      updateAuthUI();
+      showToast('تم إنشاء حسابك وتسجيل الدخول بنجاح!', 'success');
+      navigate('home');
+    }
+
+    /*****************************************************************
+     * 10. صفحة من نحن
+     *****************************************************************/
+    function renderAbout() {
+      const s = state.settings;
+      document.getElementById('appMain').innerHTML = `
+        <div class="space-y-6 fade-in max-w-5xl mx-auto">
+          <div class="bg-gradient-to-l from-brand-dark to-brand-main text-white rounded-3xl p-7 sm:p-10 shadow-md">
+            <h1 class="text-2xl sm:text-4xl font-extrabold mb-3">عن ${s.storeName}</h1>
+            <p class="text-emerald-100 text-sm sm:text-base leading-relaxed max-w-3xl">${s.aboutText}</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-sm">
+              <h2 class="text-xl font-extrabold text-brand-dark mb-3">📖 قصتنا</h2>
+              <p class="text-sm text-gray-600 leading-relaxed">${s.storyText}</p>
+            </div>
+            <div class="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-sm">
+              <h2 class="text-xl font-extrabold text-brand-dark mb-3">✨ لماذا تختارنا؟</h2>
+              <ul class="space-y-2.5 text-sm text-gray-700">
+                <li class="flex items-center gap-2"><span class="text-brand-light font-bold">✓</span> خضروات وفواكه طازجة تصلنا يومياً.</li>
+                <li class="flex items-center gap-2"><span class="text-brand-light font-bold">✓</span> أسعار واضحة وعروض أسبوعية متجددة.</li>
+                <li class="flex items-center gap-2"><span class="text-brand-light font-bold">✓</span> طلب سهل وسريع عبر واتساب دون تعقيد.</li>
+                <li class="flex items-center gap-2"><span class="text-brand-light font-bold">✓</span> خيار التوصيل للمنزل أو الاستلام من الفرع.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-brand-creamDark p-4 rounded-2xl">
+              <div class="text-2xl mb-1">📍</div>
+              <div class="font-extrabold text-brand-dark text-sm">عنوان الفرع</div>
+              <p class="text-xs text-gray-600 mt-1">${s.address}</p>
+              <a href="${s.mapLink}" target="_blank" class="inline-block mt-2 text-xs font-bold text-emerald-700 hover:underline">فتح في خرائط جوجل ←</a>
+            </div>
+            <div class="bg-brand-creamDark p-4 rounded-2xl">
+              <div class="text-2xl mb-1">🕒</div>
+              <div class="font-extrabold text-brand-dark text-sm">ساعات العمل</div>
+              <p class="text-xs text-gray-600 mt-1">${s.hours}</p>
+            </div>
+            <div class="bg-brand-creamDark p-4 rounded-2xl">
+              <div class="text-2xl mb-1">📞</div>
+              <div class="font-extrabold text-brand-dark text-sm">التواصل المباشر</div>
+              <p class="text-xs text-gray-600 mt-1" dir="ltr">${s.phone}</p>
+              <a href="https://wa.me/${String(s.whatsapp).replace(/\D/g, '')}" target="_blank" class="inline-block mt-2 text-xs font-bold text-emerald-700 hover:underline">مراسلة عبر واتساب ←</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*****************************************************************
+     * 11. صفحة آراء العملاء (تقييمات تفاعلية + LocalStorage)
+     *****************************************************************/
+    let newReviewRating = 5;
+
+    function renderReviews() {
+      const total = state.reviews.length;
+      const avg = total > 0 ? (state.reviews.reduce((a, r) => a + Number(r.rating), 0) / total).toFixed(1) : '0.0';
+
+      document.getElementById('appMain').innerHTML = `
+        <div class="space-y-6 fade-in max-w-5xl mx-auto">
+          <div class="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-extrabold text-brand-dark">آراء عملائنا</h1>
+              <p class="text-sm text-gray-500 mt-1">نعتز بثقتكم ونسعد بمشاركة تجربتكم معنا.</p>
+            </div>
+            <div class="bg-brand-soft px-6 py-4 rounded-2xl text-center">
+              <div class="text-3xl font-extrabold text-brand-dark">${avg} / 5</div>
+              <div class="text-amber-500 text-lg tracking-wider">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</div>
+              <div class="text-xs text-emerald-800 font-bold mt-0.5">إجمالي التقييمات: ${total}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onsubmit="submitReview(event)" class="bg-white rounded-3xl p-5 border border-emerald-900/10 shadow-sm h-fit space-y-4">
+              <h2 class="font-extrabold text-lg text-brand-dark">أضف تقييمك</h2>
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">اسمك *</label>
+                <input required id="revName" type="text" placeholder="اكتب اسمك..." class="w-full px-3.5 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none focus:ring-2 focus:ring-brand-light" />
+              </div>
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">التقييم</label>
+                <div class="flex gap-1.5 text-2xl">
+                  ${[1, 2, 3, 4, 5].map(n => `
+                    <button type="button" onclick="newReviewRating=${n};renderReviews()" class="transition hover:scale-110 ${n <= newReviewRating ? 'text-amber-400' : 'text-gray-300'}">★</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">رأيك *</label>
+                <textarea required id="revText" rows="3" placeholder="شاركنا تجربتك مع المنتجات والتوصيل..." class="w-full px-3.5 py-2.5 rounded-xl bg-brand-creamDark border border-emerald-900/10 text-sm outline-none focus:ring-2 focus:ring-brand-light"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-dark hover:bg-brand-main text-white font-bold text-sm transition">نشر التقييم</button>
+            </form>
+
+            <div class="lg:col-span-2 space-y-3">
+              ${state.reviews.length === 0
+                ? `<div class="bg-white rounded-3xl p-10 text-center text-gray-500">لا توجد تقييمات بعد. كن أول من يشاركنا رأيه!</div>`
+                : state.reviews.slice().reverse().map(r => `
+                  <div class="bg-white rounded-3xl p-5 border border-emerald-900/10 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-full bg-brand-soft text-brand-dark font-extrabold flex items-center justify-center">${(r.name || 'ع').charAt(0)}</div>
+                        <div>                          <div class="font-extrabold text-sm text-gray-900">${r.name}</div>
+                          <div class="text-[11px] text-gray-400">${r.date}</div>
+                        </div>
+                      </div>
+                      <div class="text-amber-400 text-base">${'★'.repeat(r.rating)}<span class="text-gray-200">${'★'.repeat(5 - r.rating)}</span></div>
+                    </div>
+                    <p class="text-sm text-gray-700 leading-relaxed">${r.text}</p>
+                  </div>
+                `).join('')
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitReview(e) {
+      e.preventDefault();
+      const name = document.getElementById('revName').value.trim();
+      const text = document.getElementById('revText').value.trim();
+      if (!name || !text) return;
+      state.reviews.push({
+        id: 'r' + Date.now(),
+        name,
+        rating: newReviewRating,
+        text,
+        date: new Date().toISOString().split('T')[0]
+      });
+      saveState();
+      newReviewRating = 5;
+      showToast('شكراً لك! تم نشر تقييمك بنجاح.', 'success');
+      renderReviews();
+    }
+
+    /*****************************************************************
+     * 12. لوحة التحكم الإدارية التجريبية (مربوطة بتسجيل الدخول)
+     *****************************************************************/
+    function renderAdmin() {
+      if (!isAdminAuthenticated()) {
+        navigate('admin-login');
+        return;
+      }
+
+      const totalStock = state.products.reduce((sum, p) => sum + p.sizes.reduce((s2, sz) => s2 + Number(sz.stock || 0), 0), 0);
+      const offersCount = state.products.filter(p => p.discount && p.discount.value > 0).length;
+      const avgRating = state.reviews.length ? (state.reviews.reduce((a, r) => a + Number(r.rating), 0) / state.reviews.length).toFixed(1) : '0.0';
+
+      const tabs = [
+        { id: 'stats', label: '📊 الإحصائيات' },
+        { id: 'products', label: '🛒 المنتجات' },
+        { id: 'categories', label: '📂 الأقسام' },
+        { id: 'zones', label: '🚚 التوصيل' },
+        { id: 'reviews', label: '⭐ التقييمات' },
+        { id: 'settings', label: '⚙️ الإعدادات' }
+      ];
+
+      let content = '';
+      if (adminTab === 'stats') {
+        content = `
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+            ${statCard('إجمالي المنتجات', state.products.length, '🛒')}
+            ${statCard('عدد الأقسام', state.categories.length, '📂')}
+            ${statCard('العروض الفعالة', offersCount, '🔥')}
+            ${statCard('إجمالي المخزون', totalStock, '📦')}
+            ${statCard('التقييمات', state.reviews.length, '💬')}
+            ${statCard('متوسط التقييم', avgRating + ' / 5', '⭐')}
+          </div>
+          <div class="mt-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <p class="text-xs text-amber-900">جميع التغييرات تُحفظ محلياً في متصفحك فقط عبر LocalStorage. يمكنك استعادة البيانات التجريبية في أي وقت.</p>
+            <button onclick="resetAllDemoData()" class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">إعادة ضبط البيانات</button>
+          </div>
+        `;
+      } else if (adminTab === 'products') {
+        const ep = editingProductId ? state.products.find(p => p.id === editingProductId) : null;
+        content = `
+          <div class="space-y-6">
+            <form onsubmit="saveAdminProduct(event)" class="bg-brand-creamDark p-4 sm:p-5 rounded-2xl border border-emerald-900/10 space-y-3">
+              <h3 class="font-extrabold text-brand-dark">${ep ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input required id="apName" value="${ep ? ep.name : ''}" placeholder="اسم المنتج" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+                <select id="apCat" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm">
+                  ${state.categories.map(c => `<option value="${c.id}" ${ep && ep.categoryId === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                </select>
+                <input id="apDesc" value="${ep ? ep.desc : ''}" placeholder="وصف مختصر" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input id="apSizeLabel" value="${ep && ep.sizes[0] ? ep.sizes[0].label : '1 حبة'}" placeholder="الحجم (مثال: 1 كجم)" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+                <input required type="number" step="0.01" id="apPrice" value="${ep && ep.sizes[0] ? ep.sizes[0].price : ''}" placeholder="السعر (ر.س)" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+                <input required type="number" id="apStock" value="${ep && ep.sizes[0] ? ep.sizes[0].stock : 15}" placeholder="المخزون" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                <select id="apDiscType" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm">
+                  <option value="none" ${!ep || !ep.discount ? 'selected' : ''}>بدون خصم</option>
+                  <option value="percent" ${ep && ep.discount && ep.discount.type === 'percent' ? 'selected' : ''}>خصم نسبة مئوية (%)</option>
+                  <option value="fixed" ${ep && ep.discount && ep.discount.type === 'fixed' ? 'selected' : ''}>خصم مبلغ ثابت (ر.س)</option>
+                </select>
+                <input type="number" step="0.01" id="apDiscVal" value="${ep && ep.discount ? ep.discount.value : 0}" placeholder="قيمة الخصم" class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+                <div class="flex gap-4 text-xs font-bold text-gray-700">
+                  <label class="flex items-center gap-1"><input type="checkbox" id="apBest" ${ep && ep.isBestSeller ? 'checked' : ''} /> الأكثر مبيعاً</label>
+                  <label class="flex items-center gap-1"><input type="checkbox" id="apNew" ${ep && ep.isNew ? 'checked' : ''} /> جديد</label>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3 items-center">
+                <input id="apImageUrl" value="${ep ? (ep.image && ep.image.startsWith('http') ? ep.image : '') : ''}" placeholder="رابط صورة مباشر (اختياري)" class="flex-1 w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+                <label class="shrink-0 px-4 py-2 rounded-xl bg-white border border-emerald-700 text-brand-dark text-xs font-bold cursor-pointer hover:bg-brand-soft transition">
+                  📷 رفع صورة من الجهاز
+                  <input type="file" accept="image/*" onchange="handleProductImageUpload(event)" class="hidden" />
+                </label>
+                <img id="apImgPreview" src="${uploadedProductImageBase64 || (ep ? ep.image : '') || createFallbackImage('معاينة')}" class="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0" />
+              </div>
+              <div class="flex gap-2">
+                <button type="submit" class="px-5 py-2 rounded-xl bg-brand-dark text-white text-sm font-bold">${ep ? 'حفظ التعديل' : 'إضافة المنتج'}</button>
+                ${ep ? `<button type="button" onclick="editingProductId=null;uploadedProductImageBase64='';renderAdmin()" class="px-4 py-2 rounded-xl bg-gray-200 text-gray-700 text-sm font-bold">إلغاء</button>` : ''}
+              </div>
+            </form>
+
+            <div class="overflow-x-auto bg-white rounded-2xl border border-gray-100">
+              <table class="w-full text-sm text-right">
+                <thead class="bg-brand-creamDark text-xs text-gray-600">
+                  <tr><th class="p-3">المنتج</th><th class="p-3">القسم</th><th class="p-3">السعر</th><th class="p-3">المخزون</th><th class="p-3">إجراءات</th></tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${state.products.map(p => {
+                    const s0 = p.sizes[0] || { price: 0, stock: 0 };
+                    return `
+                      <tr>
+                        <td class="p-3 font-bold text-gray-900">${p.name}</td>
+                        <td class="p-3 text-gray-600">${getCategoryName(p.categoryId)}</td>
+                        <td class="p-3 font-bold text-brand-dark">${formatPrice(s0.price)}</td>
+                        <td class="p-3">${s0.stock}</td>
+                        <td class="p-3 flex gap-2">
+                          <button onclick="editingProductId='${p.id}';uploadedProductImageBase64='';renderAdmin()" class="text-xs font-bold text-emerald-700 hover:underline">تعديل</button>
+                          <button onclick="deleteAdminProduct('${p.id}')" class="text-xs font-bold text-red-600 hover:underline">حذف</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (adminTab === 'categories') {
+        content = `
+          <div class="space-y-4">
+            <form onsubmit="saveAdminCategory(event)" class="flex flex-wrap gap-2 bg-brand-creamDark p-4 rounded-2xl">
+              <input required id="acName" placeholder="اسم القسم الجديد" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              <input id="acIcon" placeholder="رمز تعبيري (مثال: 🥖)" class="w-32 px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              <button type="submit" class="px-5 py-2 rounded-xl bg-brand-dark text-white text-sm font-bold">إضافة قسم</button>
+            </form>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${state.categories.map(c => `
+                <div class="bg-white p-4 rounded-2xl border border-gray-100 flex items-center justify-between">
+                  <div class="flex items-center gap-2 font-bold text-gray-800"><span class="text-xl">${c.icon || '🛒'}</span><span>${c.name}</span></div>
+                  <button onclick="deleteAdminCategory('${c.id}')" class="text-xs font-bold text-red-600 hover:underline">حذف</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (adminTab === 'zones') {
+        content = `
+          <div class="space-y-4">
+            <form onsubmit="saveAdminZone(event)" class="flex flex-wrap gap-2 bg-brand-creamDark p-4 rounded-2xl">
+              <input required id="azName" placeholder="اسم المنطقة أو الحي" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              <input required type="number" step="0.5" id="azFee" placeholder="رسوم التوصيل (ر.س)" class="w-40 px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
+              <button type="submit" class="px-5 py-2 rounded-xl bg-brand-dark text-white text-sm font-bold">إضافة منطقة</button>
+            </form>
+            <div class="space-y-2">
+              ${state.deliveryZones.map(z => `
+                <div class="bg-white p-4 rounded-2xl border border-gray-100 flex items-center justify-between">
+                  <div><span class="font-bold text-gray-900">${z.name}</span> <span class="text-xs font-bold text-emerald-700 mr-2">${formatPrice(z.fee)}</span></div>
+                  <button onclick="deleteAdminZone('${z.id}')" class="text-xs font-bold text-red-600 hover:underline">حذف</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (adminTab === 'reviews') {
+        content = `
+          <div class="space-y-3">
+            ${state.reviews.map(r => `
+              <div class="bg-white p-4 rounded-2xl border border-gray-100 flex items-start justify-between gap-3">
+                <div>
+                  <div class="font-bold text-sm text-gray-900">${r.name} <span class="text-amber-400 mr-1">${'★'.repeat(r.rating)}</span></div>
+                  <p class="text-xs text-gray-600 mt-1">${r.text}</p>
+                </div>
+                <button onclick="deleteAdminReview('${r.id}')" class="text-xs font-bold text-red-600 hover:underline shrink-0">حذف</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (adminTab === 'settings') {
+        const s = state.settings;
+        content = `
+          <form onsubmit="saveAdminSettings(event)" class="space-y-3 max-w-2xl">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-xs font-bold text-gray-600">اسم البقالة</label><input id="stName" value="${s.storeName}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+              <div><label class="text-xs font-bold text-gray-600">رقم واتساب (مع رمز الدولة بدون +)</label><input id="stWa" value="${s.whatsapp}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+              <div><label class="text-xs font-bold text-gray-600">رقم التواصل المعروض</label><input id="stPhone" value="${s.phone}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+              <div><label class="text-xs font-bold text-gray-600">ساعات العمل</label><input id="stHours" value="${s.hours}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+            </div>
+            <div><label class="text-xs font-bold text-gray-600">عنوان الفرع</label><input id="stAddress" value="${s.address}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+            <div><label class="text-xs font-bold text-gray-600">الشعار النصي المختصر</label><input id="stTag" value="${s.tagline}" class="w-full px-3 py-2 rounded-xl bg-brand-creamDark border border-gray-200 text-sm" /></div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-dark text-white text-sm font-bold shadow">حفظ الإعدادات</button>
+          </form>
+        `;
+      }
+
+      document.getElementById('appMain').innerHTML = `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-brand-dark">لوحة التحكم الإدارية</h1>
+              <p class="text-xs text-gray-500">إدارة تجريبية كاملة محفوظة في المتصفح (LocalStorage).</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="navigate('home')" class="px-4 py-2 rounded-xl bg-brand-soft text-brand-dark text-sm font-bold hover:bg-emerald-200 transition">عرض المتجر</button>
+              <button onclick="logoutUser()" class="px-4 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-bold hover:bg-red-100 transition">تسجيل الخروج</button>
+            </div>
+          </div>
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${tabs.map(t => `
+              <button onclick="adminTab='${t.id}';renderAdmin()" class="shrink-0 px-4 py-2 rounded-xl text-sm font-bold transition ${adminTab === t.id ? 'bg-brand-dark text-white shadow' : 'bg-white text-gray-700 border border-emerald-900/10 hover:bg-brand-soft'}">${t.label}</button>
+            `).join('')}
+          </div>
+          <div class="bg-white rounded-3xl p-4 sm:p-6 border border-emerald-900/10 shadow-sm">${content}</div>
+        </div>
+      `;
+    }
+
+    function statCard(label, value, icon) {
+      return `
+        <div class="bg-brand-creamDark rounded-2xl p-4 border border-emerald-900/10 flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-2xl shadow-sm">${icon}</div>
+          <div>
+            <div class="text-xs text-gray-500 font-semibold">${label}</div>
+            <div class="text-xl font-extrabold text-brand-dark">${value}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleProductImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        uploadedProductImageBase64 = ev.target.result;
+        const img = document.getElementById('apImgPreview');
+        if (img) img.src = uploadedProductImageBase64;
+        showToast('تم تحميل معاينة الصورة.', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveAdminProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById('apName').value.trim();
+      const categoryId = document.getElementById('apCat').value;
+      const desc = document.getElementById('apDesc').value.trim() || 'منتج طازج عالي الجودة.';
+      const sizeLabel = document.getElementById('apSizeLabel').value.trim() || '1 حبة';
+      const price = Number(document.getElementById('apPrice').value);
+      const stock = Number(document.getElementById('apStock').value);
+      const discType = document.getElementById('apDiscType').value;
+      const discVal = Number(document.getElementById('apDiscVal').value);
+      const isBestSeller = document.getElementById('apBest').checked;
+      const isNew = document.getElementById('apNew').checked;
+      const imgUrl = document.getElementById('apImageUrl').value.trim();
+      const finalImg = uploadedProductImageBase64 || imgUrl || createFallbackImage(name);
+      const discount = discType !== 'none' && discVal > 0 ? { type: discType, value: discVal } : null;
+
+      if (editingProductId) {
+        const idx = state.products.findIndex(p => p.id === editingProductId);
+        if (idx >= 0) {
+          state.products[idx] = {
+            ...state.products[idx],
+            name, categoryId, desc, isBestSeller, isNew, discount,
+            image: uploadedProductImageBase64 || imgUrl || state.products[idx].image,
+            sizes: [{ id: state.products[idx].sizes[0]?.id || 's1', label: sizeLabel, price, stock }, ...state.products[idx].sizes.slice(1)]
+          };
+        }
+        editingProductId = null;
+        showToast('تم تحديث المنتج بنجاح.', 'success');
+      } else {
+        state.products.unshift({
+          id: 'p' + Date.now(), name, categoryId, desc, image: finalImg, isBestSeller, isNew, discount,
+          sizes: [{ id: 's1', label: sizeLabel, price, stock }]
+        });
+        showToast('تمت إضافة المنتج الجديد بنجاح.', 'success');
+      }
+      uploadedProductImageBase64 = '';
+      saveState();
+      renderAdmin();
+    }
+
+    function deleteAdminProduct(id) {
+      openConfirmModal('حذف منتج', 'هل أنت متأكد من حذف هذا المنتج؟', () => {
+        state.products = state.products.filter(p => p.id !== id);
+        state.cart = state.cart.filter(c => c.productId !== id);
+        saveState();
+        updateCartBadges();
+        showToast('تم حذف المنتج.', 'info');
+        renderAdmin();
+      });
+    }
+
+    function saveAdminCategory(e) {
+      e.preventDefault();
+      const name = document.getElementById('acName').value.trim();
+      const icon = document.getElementById('acIcon').value.trim() || '🛒';
+      state.categories.push({ id: 'c' + Date.now(), name, icon });
+      saveState();
+      showToast('تمت إضافة القسم.', 'success');
+      renderAdmin();
+    }
+
+    function deleteAdminCategory(id) {
+      openConfirmModal('حذف قسم', 'سيتم حذف القسم من القائمة. هل تريد المتابعة؟', () => {
+        state.categories = state.categories.filter(c => c.id !== id);
+        saveState();
+        showToast('تم حذف القسم.', 'info');
+        renderAdmin();
+      });
+    }
+
+    function saveAdminZone(e) {
+      e.preventDefault();
+      const name = document.getElementById('azName').value.trim();
+      const fee = Number(document.getElementById('azFee').value);
+      state.deliveryZones.push({ id: 'z' + Date.now(), name, fee });
+      saveState();
+      showToast('تمت إضافة منطقة التوصيل.', 'success');
+      renderAdmin();
+    }
+
+    function deleteAdminZone(id) {
+      openConfirmModal('حذف منطقة', 'هل تريد حذف منطقة التوصيل هذه؟', () => {
+        state.deliveryZones = state.deliveryZones.filter(z => z.id !== id);
+        saveState();
+        showToast('تم حذف المنطقة.', 'info');
+        renderAdmin();
+      });
+    }
+
+    function deleteAdminReview(id) {
+      openConfirmModal('حذف تقييم', 'هل تريد حذف هذا التقييم نهائياً؟', () => {
+        state.reviews = state.reviews.filter(r => r.id !== id);
+        saveState();
+        showToast('تم حذف التقييم.', 'info');
+        renderAdmin();
+      });
+    }
+
+    function saveAdminSettings(e) {
+      e.preventDefault();
+      state.settings.storeName = document.getElementById('stName').value.trim() || state.settings.storeName;
+      state.settings.whatsapp = document.getElementById('stWa').value.trim() || state.settings.whatsapp;
+      state.settings.phone = document.getElementById('stPhone').value.trim() || state.settings.phone;
+      state.settings.hours = document.getElementById('stHours').value.trim() || state.settings.hours;
+      state.settings.address = document.getElementById('stAddress').value.trim() || state.settings.address;
+      state.settings.tagline = document.getElementById('stTag').value.trim() || state.settings.tagline;
+      saveState();
+      syncBrandInfo();
+      showToast('تم حفظ إعدادات البقالة بنجاح.', 'success');
+    }
+
+    /*****************************************************************
+     * 13. التشغيل الأولي ومراقب التمرير
+     *****************************************************************/
+    window.addEventListener('scroll', () => {
+      const btn = document.getElementById('scrollTopBtn');
+      if (window.scrollY > 300) {
+        btn.classList.remove('opacity-0', 'pointer-events-none');
+      } else {
+        btn.classList.add('opacity-0', 'pointer-events-none');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      ensureAuthDefaults();
+      applyTheme();
+      updateAuthUI();
+      syncBrandInfo();
+      updateCartBadges();
+
+      const hashView = window.location.hash.replace('#', '');
+      const allowedViews = ['home', 'checkout', 'about', 'reviews', 'login', 'register', 'admin-login', 'admin'];
+      if (allowedViews.includes(hashView)) {
+        navigate(hashView);
+      } else {
+        navigate('home');
+      }
+    });
+  </script>
+</body>
+</html>
