@@ -2100,10 +2100,16 @@
               </div>
               <div class="flex flex-col sm:flex-row gap-3 items-center">
                 <input id="apImageUrl" value="${ep ? (ep.image && ep.image.startsWith('http') ? ep.image : '') : ''}" placeholder="رابط صورة مباشر (اختياري)" class="flex-1 w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-sm" />
-                <label class="shrink-0 px-4 py-2 rounded-xl bg-white border border-emerald-700 text-brand-dark text-xs font-bold cursor-pointer hover:bg-brand-soft transition">
-                  📷 رفع صورة من الجهاز
-                  <input type="file" accept="image/*" onchange="handleProductImageUpload(event)" class="hidden" />
-                </label>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                  <label class="px-4 py-2 rounded-xl bg-white border border-emerald-700 text-brand-dark text-xs font-bold cursor-pointer hover:bg-brand-soft transition text-center">
+                    🖼️ اختيار صورة من الجهاز
+                    <input type="file" accept="image/*" onchange="handleProductImageUpload(event)" class="hidden" />
+                  </label>
+                  <label class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold cursor-pointer hover:bg-emerald-800 transition text-center">
+                    📸 التقاط صورة بالكاميرا
+                    <input type="file" accept="image/*" capture="environment" onchange="handleProductImageUpload(event)" class="hidden" />
+                  </label>
+                </div>
                 <img id="apImgPreview" src="${uploadedProductImageBase64 || (ep ? ep.image : '') || createFallbackImage('معاينة')}" class="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0" />
               </div>
               <div class="flex gap-2">
